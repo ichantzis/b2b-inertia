@@ -1,0 +1,71 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+B2B art-print shop (Pinakothiki) built on the connorabbas Laravel 12 + Inertia v2 + Vue 3.5 + PrimeVue 4 + Tailwind 4 starter kit. The artwork catalog (artworks, artists, categories, collections, curated lists) is mirrored from the external **Pictufy API** into local tables. Customers browse, customize prints (size/frame/print type), add to cart and check out; admins manage orders, users, coupons, pricing tiers and site settings under `/dashboard`.
+
+Code comments and some UI strings are partly in Greek.
+
+## Commands
+
+```bash
+composer dev                 # serve + queue:listen + pail logs + vite, all at once
+npm run dev                  # vite only
+npm run build                # production assets
+npm run lint                 # eslint (JS/TS/Vue)
+./vendor/bin/pint            # PHP formatting (pint.json)
+
+php artisan test                                  # all PHPUnit tests
+php artisan test --filter=AuthenticationTest      # single test class/method
+php artisan test tests/Feature/ProfileTest.php    # single file
+```
+
+Tests are only the starter kit's auth/profile tests; `phpunit.xml` sets `DB_DATABASE=testing` (no sqlite override), so a `testing` database must exist on the configured connection (MySQL per `.env.example`).
+
+### Pictufy sync commands (scheduled in `routes/console.php`)
+
+```bash
+php artisan pictufy:sync-all [--fresh] [--recent] [--limit=N] [--start-page=N] [--skip-artworks]
+                             [--update-metadata|--update-artists|--update-categories|--update-collections|--update-lists] [--prune-low-grade]
+php artisan pictufy:update-ranks --type=recommended|best_selling|trending --limit=N
+php artisan pictufy:prune-expired
+php artisan pictufy:refresh-cache
+```
+
+Admins can also trigger commands from the UI via `dashboard.settings.command` (`Admin\SettingsController::runCommand`).
+
+## Architecture
+
+### Data flow: Pictufy → local DB → Inertia
+- `app/Services/PictufyService.php` wraps the Pictufy HTTP API (`config/services.pictufy`, env `PICTUFY_API_URL` / `PICTUFY_API_KEY`, form-POST with `X-AUTH-KEY`).
+- Console commands in `app/Console/Commands/` copy API data into `artworks`, `artists`, `categories`, `collections`, `artwork_lists`. Models key on `pictufy_id` (the external ID), not the local `id` — e.g. cart validation uses `exists:artworks,pictufy_id`, and categories are related via `category_id` = `Category.pictufy_id`.
+- Public browsing controllers (`ArtworkController`, `ArtistController`, `CollectionController`, `ListController`) query the **local DB**, not the API. `PictufyController` is legacy and not routed.
+- Ranking columns (`recommended_rank`, best-selling, trending) are populated by `pictufy:update-ranks` and drive sort orders.
+
+### Path-segment filters
+Browsing routes take a catch-all `{filters?}` (`->where('filters', '.*')`), e.g. `/artworks/cat_abstract/horizontal/red/trending`. `app/Traits/BuildsArtworkQueries.php` parses these segments (order keyword, `cat_<slug>` or `cat_<parent>_<child>`, geometry, colors incl. `highkey`/`lowkey`) plus `?search=` / `?order=` and applies them to the Artwork query. Reuse this trait for any new filtered listing. Infinite scroll uses `/fetch-artworks`.
+
+### Shared Inertia props (`app/Http/Middleware/HandleInertiaRequests.php`)
+Every page gets `auth.user`, `flash.success|error`, `cartCount`/`cartItemsPreview` (from static `CartController::getSharedCartData()`), Ziggy routes, and `global_data` (categories + lists for menus, cached 1h under `global_menu_data` — forget this key when categories/lists change).
+
+### Settings
+`app/Services/SettingsService.php` is a key/value store over the `settings` table with typed casting (`string|boolean|json|integer`) and per-key cache (`setting_{key}`); `set()` clears the cache. Homepage hero/featured/editor content, `pricing_config`, `require_login_for_prices`, `allow_public_registration`, `admin_notification_email` etc. live here. The homepage is a closure in `routes/web.php` that reads these with defaults.
+
+### Pricing & cart
+- Base price matrix comes from the `pricing_config` setting (edited in `dashboard/settings/Pricing.vue` / `PricingListEditor.vue`) and is consumed client-side by `ArtworkCustomizer.vue`.
+- Users can belong to a `PricingTier` (`users.pricing_tier_id`) giving a `discount_percentage`, applied server-side in `CartController::store`.
+- Carts work for guests (session) and users; `CartController::mergeSessionCart` merges on login. `CartController::store` normalizes size strings (`WxH`) to the artwork's geometry.
+- Checkout requires `auth` + `verified`; coupons are validated via `checkout.validate.coupon`. Orders are exported with `maatwebsite/excel` (`app/Exports/OrdersExport.php`); mails live in `app/Mail/`.
+
+### Access control
+`admin` middleware (`AdminMiddleware`) uses `User::isAdmin()`; all `/dashboard/*` routes are `auth + verified + admin` and named `dashboard.*`. Registration may be gated by the `allow_public_registration` setting, with `AccessRequestController` as the alternative.
+
+### Frontend
+- Entry `resources/js/app.js`; pages resolved from `resources/js/pages/**` by the name passed to `Inertia::render` (e.g. `'dashboard/settings/Lists'`).
+- PrimeVue components are auto-imported (`unplugin-vue-components` + `PrimeVueResolver`; generated `components.d.ts`) — don't import them manually. `Container` and `PageTitleSection` are registered globally.
+- Theme preset `resources/js/theme/noir-preset` (PrimeVue styled mode); Tailwind is used for layout around components, with CSS layer order `tailwind-theme, tailwind-base, primevue, tailwind-utilities`. Dark mode is forced off in `app.js`.
+- Layouts: `HeaderLayout` (public), `FilteredLayout` (browsing with `FilterSidebar`), `UserLayout` (account), `AdminLayout` (dashboard), `GuestLayout` (auth).
+- `route()` from Ziggy is available in Vue; `@/` aliases `resources/js`. Forms mix Inertia `useForm`, `@primevue/forms`, and vee-validate/yup.
+- `components/primevue/Links*.vue` wrap PrimeVue menus/breadcrumbs with Inertia `Link`; `composables/usePaginatedData.ts` / `useLazyDataTable.ts` handle server-side pagination for `Paginator`/`DataTable`.

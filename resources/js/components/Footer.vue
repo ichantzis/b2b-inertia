@@ -159,10 +159,10 @@
             <!-- COPYRIGHT BAR -->
             <div class="bg-black py-6 border-t border-gray-900">
                 <Container>
-                    <div class="flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-gray-600">
+                    <div class="flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-gray-400">
                         <p class="font-light">&copy; {{ new Date().getFullYear() }} Pinakothiki. All rights reserved.</p>
                         <div class="flex gap-4">
-                            <span class="hover:text-gray-400 cursor-pointer transition-colors"><a class="text-grey-700 hover:text-gray-400"
+                            <span class="hover:text-gray-400 cursor-pointer transition-colors"><a class="text-grey-400 hover:text-gray-200"
                                     href="https://www.oneplusdesign.com/">Designed & Developed by OnePlus Design.</a></span>
                         </div>
                     </div>
