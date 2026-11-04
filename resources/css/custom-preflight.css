@@ -1,6 +1,17 @@
 /*! modern-normalize v3.0.1 | MIT License | https://github.com/sindresorhus/modern-normalize */
 
 /*
+Site typography weights
+=======================
+Change these two values to try other Inter weights (100-900) site-wide.
+*/
+
+:root {
+    --body-font-weight: 200;
+    --heading-font-weight: 400;
+}
+
+/*
 Document
 ========
 */
@@ -42,6 +53,7 @@ Sections
 body {
     margin: 0;
     /* Remove the margin in all browsers. */
+    font-weight: var(--body-font-weight);
 }
 
 /*
@@ -254,7 +266,8 @@ h4,
 h5,
 h6 {
     font-size: inherit;
-    font-weight: inherit;
+    /* !important in this lowest layer outranks utilities, PrimeVue and scoped styles. */
+    font-weight: var(--heading-font-weight) !important;
 }
 
 ol,

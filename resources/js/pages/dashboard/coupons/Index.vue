@@ -78,7 +78,7 @@ const getStatusLabel = (coupon) => {
 
                     <Column field="code" header="Code" sortable>
                         <template #body="slotProps">
-                            <span class="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded text-sm">
+                            <span class="font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded text-sm">
                                 {{ slotProps.data.code }}
                             </span>
                         </template>

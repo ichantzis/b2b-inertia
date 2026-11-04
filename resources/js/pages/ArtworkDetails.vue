@@ -215,54 +215,74 @@
       </div>
     </Dialog>
   </div>
-  <section class="bg-black text-white py-16 md:py-24">
+  <!-- ==========================================
+     MANUFACTURING SPECIFICATIONS & MATERIAL QUALITY
+     ========================================== -->
+  <section class="bg-[#eeebe3] text-[#3b2a1a] py-16 md:py-24">
     <Container>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-        <div class="order-2 md:order-1 relative overflow-hidden rounded-sm my-8">
-          <img src="/images/artwork-1.webp" alt="Interior Decoration" class="w-full h-full object-cover shadow-lg">
-        </div>
-        <div class="order-1 md:order-2 px-4 md:px-12 text-center md:text-left">
-          <p class="text-lg leading-relaxed font-light text-gray-200">
-            In our craft, we take great care to manufacture all paintings with high quality here in Greece. By using
-            only
-            100% solid wood for the frames, we ensure both their durability and natural beauty. Enhancing the aesthetics
-            of the works, we use only high quality cotton canvas.
-            <br />
+      <div class="max-w-5xl mx-auto text-center px-4">
+        <h2 class="text-lg md:text-2xl font-semibold tracking-wide">
+          Manufacturing Specifications &amp; Material Quality
+        </h2>
+        <p class="text-3xl md:text-4xl mt-4">Hand Made in Greece. Crafted to Last.</p>
+        <p class="text-gray-500 mt-4 max-w-2xl mx-auto">
+          Every artwork is handcrafted in our Greek workshop, combining premium materials, specialist craftsmanship and
+          professional production standards.
+        </p>
 
-            In addition, you can choose the shade and dimensions that suit you after personal communication. Leave your
-            signature in your space with unique paintings that reflect your quality and taste.
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-0 mt-12 md:divide-x divide-gray-400">
+          <div class="px-6 flex flex-col items-center">
+            <svg class="w-12 h-12 text-gray-600" viewBox="0 0 48 48" fill="none" stroke="currentColor"
+              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path
+                d="M24 44V20M24 30l-6-6M24 26l6-6M24 34H15a9 9 0 0 1-2-17.8A11 11 0 0 1 35 16.2 9 9 0 0 1 33 34h-9" />
+            </svg>
+            <h3 class="mt-6 text-sm font-semibold uppercase">100% Solid Wood Frames</h3>
+            <p class="mt-4 text-xs text-gray-500 leading-relaxed text-justify">
+              FSC-certified Italian solid wood, carefully treated and crafted for lasting quality and stability.
+            </p>
+          </div>
+
+          <div class="px-6 flex flex-col items-center">
+            <svg class="w-12 h-12 text-gray-600" viewBox="0 0 48 48" fill="none" stroke="currentColor"
+              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M42 6 22 26M38 4l6 6-18 18-6-6z" />
+              <path d="M20 28c-4-1-8 1-9 5-1 5-4 8-7 9 6 1 13 0 16-4 2-3 2-6 0-10z" />
+            </svg>
+            <h3 class="mt-6 text-sm font-semibold uppercase">Enhanced Artwork Protection</h3>
+            <p class="mt-4 text-xs text-gray-500 leading-relaxed text-justify">
+              Hand-applied protective coating in Oil Print (textured Finish) or Mono Print (for smooth matte Finish),
+              providing a protective surface layer that helps reduce exposure to dust, humidity, UV-related fading, and
+              everyday wear while enhancing colour depth.
+            </p>
+          </div>
+
+          <div class="px-6 flex flex-col items-center">
+            <svg class="w-12 h-12 text-gray-600" viewBox="0 0 48 48" fill="none" stroke="currentColor"
+              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="31" r="7" />
+              <circle cx="11" cy="31" r="2" />
+              <path d="M11 24 33 8a7 7 0 0 1 9 10L18 38H46" />
+            </svg>
+            <h3 class="mt-6 text-sm font-semibold uppercase">100% Pure Cotton Canvas</h3>
+            <p class="mt-4 text-xs text-gray-500 leading-relaxed text-justify">
+              Printed on premium 430 gsm, 100% pure Cotton Matte Canvas using CANON LUCIA PRO II pigment inks for
+              exceptional colour accuracy, rich tones, sharp image definition, and long-lasting durability.
+            </p>
+          </div>
+        </div>
+
+        <div class="border-t border-gray-400 md:w-2/3 mx-auto mt-14 pt-6">
+          <p class="text-lg">Trusted for hospitality projects worldwide.</p>
+          <p class="text-gray-500 mt-2">
+            Approved supplier for <span class="text-[#3b2a1a]">Hilton and Marriott</span> hotel brands and Resorts in
+            Greece
+          </p>
+          <p class="text-sm italic text-gray-400 mt-6">
+            *Every artwork is legally licensed, supporting the Artists behind the work.
           </p>
         </div>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center my-8 md:mb-24">
-        <div class="px-4 md:px-12 text-center md:text-left">
-          <p class="text-lg leading-relaxed font-light text-gray-200">
-            Bring museum-quality art to your space with an oil print or framed poster that will stand the test of time.
-            All our products are made from excellent quality raw materials which give a solid and compact construction
-            of
-            high aesthetics.
-          </p>
-        </div>
-        <div class="relative overflow-hidden rounded-sm">
-          <img src="/images/artwork-2.webp" alt="Quality Craftsmanship" class="w-full h-full object-cover shadow-lg">
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center  my-8">
-        <div class="order-2 md:order-1 relative overflow-hidden rounded-sm">
-          <img src="/images/artwork-3.webp" alt="Interior Decoration" class="w-full h-full object-cover shadow-lg">
-        </div>
-        <div class="order-1 md:order-2 px-4 md:px-12 text-center md:text-left">
-          <p class="text-lg leading-relaxed font-light text-gray-200">
-            Decorating your space couldn't be easier and more inspiring. Stand out by choosing from the timeless variety
-            of works in our collection, whether on cotton canvas or Poster*
-          </p>
-          <p class="text-xs text-gray-500 mt-4 italic">
-            *They are characterized mainly by the white border.
-          </p>
-        </div>
-      </div>
-
     </Container>
   </section>
 

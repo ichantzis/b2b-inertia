@@ -270,19 +270,19 @@ onMounted(() => {
             </h2>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
                 <div class="icon-box">
-                    <i class="pi pi-shield text-4xl mb-3"></i>
+                    <img src="/images/trust_icons/pinakothiki_Secure%20Payments.webp" alt="Secure Payments" loading="lazy" />
                     <p class="font-semibold uppercase text-sm">Secure Payments</p>
                 </div>
                 <div class="icon-box">
-                    <i class="pi pi-star text-4xl mb-3"></i>
+                    <img src="/images/trust_icons/pinakothiki_Unique%20Handcrafted%20Artwork.webp" alt="Unique Handcrafted Artwork" loading="lazy" />
                     <p class="font-semibold uppercase text-sm">Unique Handcrafted Artwork</p>
                 </div>
                 <div class="icon-box">
-                    <i class="pi pi-map-marker text-4xl mb-3"></i>
+                    <img src="/images/trust_icons/pinakothiki_Made%20in%20Greece.webp" alt="Made in Greece" loading="lazy" />
                     <p class="font-semibold uppercase text-sm">Made in Greece</p>
                 </div>
                 <div class="icon-box">
-                    <i class="pi pi-truck text-4xl mb-3"></i>
+                    <img src="/images/trust_icons/pinakothiki_Free%20Shipping.webp" alt="Free Shipping" loading="lazy" />
                     <p class="font-semibold uppercase text-sm">Free Shipping</p>
                 </div>
             </div>
@@ -513,7 +513,6 @@ onMounted(() => {
 
 .promo-banner-title {
     color: white;
-    font-family: serif;
     font-size: 3rem;
     letter-spacing: 0.05em;
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
@@ -555,11 +554,11 @@ onMounted(() => {
     text-align: center;
 }
 
-.icon-box i {
-    font-size: 2.5rem;
+.icon-box img {
+    /* width: 2.5rem;
+    height: 2.5rem; */
+    object-fit: contain;
     margin-bottom: 1rem;
-    color: #EAE6D7;
-    /* color: var(--primary-color, #3B82F6); */
 }
 
 .icon-text {
