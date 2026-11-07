@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\StripeWebhookController;
 use App\Services\SettingsService;
+use App\Services\StripeService;
 use App\Models\Setting;
 use App\Models\PricingTier;
 use Illuminate\Http\Request;
@@ -138,6 +140,117 @@ class SettingsController extends Controller
             ],
             'pricingTiers' => $tiers,
         ]);
+    }
+
+    // ---------------------------------------------------------------------
+    // Payments (Stripe / Bank transfer)
+    // ---------------------------------------------------------------------
+
+    protected const STRIPE_SECRET_KEYS = [
+        'stripe_test_secret_key',
+        'stripe_test_webhook_secret',
+        'stripe_live_secret_key',
+        'stripe_live_webhook_secret',
+    ];
+
+    public function payments(StripeService $stripe)
+    {
+        $secrets = [];
+        foreach (self::STRIPE_SECRET_KEYS as $key) {
+            // Never send stored secrets to the browser - only a masked hint.
+            $secrets[$key] = $this->maskSecret($this->settings->getEncrypted($key));
+        }
+
+        return Inertia::render('dashboard/settings/Payments', [
+            'settings' => [
+                'payment_bank_transfer_enabled' => (bool) $this->settings->get('payment_bank_transfer_enabled', true),
+                'payment_stripe_enabled' => (bool) $this->settings->get('payment_stripe_enabled', false),
+                'stripe_mode' => $stripe->mode(),
+                'stripe_test_publishable_key' => $this->settings->get('stripe_test_publishable_key', ''),
+                'stripe_live_publishable_key' => $this->settings->get('stripe_live_publishable_key', ''),
+            ],
+            'maskedSecrets' => $secrets,
+            'stripeConfigured' => $stripe->isConfigured(),
+            'usingEnvFallback' => ! $this->settings->getEncrypted("stripe_{$stripe->mode()}_secret_key") && (bool) config('services.stripe.secret'),
+            'webhookUrl' => route('stripe.webhook'),
+            'webhookEvents' => StripeWebhookController::EVENTS,
+        ]);
+    }
+
+    public function updatePayments(Request $request, StripeService $stripe)
+    {
+        $validated = $request->validate([
+            'payment_bank_transfer_enabled' => 'required|boolean',
+            'payment_stripe_enabled' => 'required|boolean',
+            'stripe_mode' => 'required|in:test,live',
+            'stripe_test_publishable_key' => 'nullable|string|max:255|starts_with:pk_test_',
+            'stripe_live_publishable_key' => 'nullable|string|max:255|starts_with:pk_live_',
+            'stripe_test_secret_key' => 'nullable|string|max:255|starts_with:sk_test_,rk_test_',
+            'stripe_live_secret_key' => 'nullable|string|max:255|starts_with:sk_live_,rk_live_',
+            'stripe_test_webhook_secret' => 'nullable|string|max:255|starts_with:whsec_',
+            'stripe_live_webhook_secret' => 'nullable|string|max:255|starts_with:whsec_',
+            'clear' => 'nullable|array',
+            'clear.*' => 'in:' . implode(',', self::STRIPE_SECRET_KEYS),
+        ], [
+            'starts_with' => 'This does not look like the right kind of Stripe key (expected prefix: :values).',
+        ]);
+
+        if (! $validated['payment_bank_transfer_enabled'] && ! $validated['payment_stripe_enabled']) {
+            return back()->withErrors(['payment_stripe_enabled' => 'At least one payment method must be enabled.']);
+        }
+
+        foreach (['payment_bank_transfer_enabled', 'payment_stripe_enabled'] as $key) {
+            $this->settings->set($key, (bool) $validated[$key]);
+        }
+        $this->settings->set('stripe_mode', $validated['stripe_mode']);
+        $this->settings->set('stripe_test_publishable_key', trim($validated['stripe_test_publishable_key'] ?? ''));
+        $this->settings->set('stripe_live_publishable_key', trim($validated['stripe_live_publishable_key'] ?? ''));
+
+        foreach ($validated['clear'] ?? [] as $key) {
+            $this->settings->setEncrypted($key, null);
+        }
+
+        // Secrets are write-only: an empty field means "keep the stored value".
+        foreach (self::STRIPE_SECRET_KEYS as $key) {
+            $value = trim($validated[$key] ?? '');
+            if ($value !== '') {
+                $this->settings->setEncrypted($key, $value);
+            }
+        }
+
+        if ($validated['payment_stripe_enabled'] && ! $stripe->isConfigured()) {
+            return back()->with('error', "Saved, but Stripe stays hidden at checkout until a {$stripe->mode()} secret key is set.");
+        }
+        if ($validated['payment_stripe_enabled'] && ! $stripe->webhookSecret()) {
+            return back()->with('error', 'Saved. Warning: no webhook signing secret is set - payments will not be confirmed reliably.');
+        }
+
+        return back()->with('success', 'Payment settings saved.');
+    }
+
+    public function testStripe(StripeService $stripe)
+    {
+        if (! $stripe->isConfigured()) {
+            return back()->with('error', "No {$stripe->mode()} secret key configured.");
+        }
+
+        $error = $stripe->testConnection();
+
+        return $error
+            ? back()->with('error', 'Stripe connection failed: ' . $error)
+            : back()->with('success', "Connected to Stripe successfully ({$stripe->mode()} mode).");
+    }
+
+    protected function maskSecret(?string $secret): ?string
+    {
+        if (! $secret) {
+            return null;
+        }
+
+        $prefixLength = strpos($secret, '_', strpos($secret, '_') + 1);
+        $prefix = $prefixLength !== false && $prefixLength < 10 ? substr($secret, 0, $prefixLength + 1) : substr($secret, 0, 6);
+
+        return $prefix . '••••••••' . substr($secret, -4);
     }
 
     public function update(Request $request)

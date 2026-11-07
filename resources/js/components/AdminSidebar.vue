@@ -61,6 +61,12 @@ const baseMenuItems = [
                 route: route('dashboard.settings.pricing'),
             },
             {
+                label: 'Payments',
+                icon: 'pi pi-fw pi-credit-card',
+                routeName: 'dashboard.settings.payments',
+                route: route('dashboard.settings.payments'),
+            },
+            {
                 label: 'Curated Lists',
                 icon: 'pi pi-fw pi-list',
                 routeName: 'dashboard.settings.lists',

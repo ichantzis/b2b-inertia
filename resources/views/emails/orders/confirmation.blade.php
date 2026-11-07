@@ -131,7 +131,18 @@
         <div class="header">
             <img src="{{ asset('images/Pinakothiki-Logo-Header.png') }}" alt="Pinakothiki" class="logo">
             <h1>Thank you for your order!</h1>
-            <p>We'll contact you soon for further payment details.</p>
+            @if($order->isStripe() && $order->isPaid())
+                <p style="color: #16a34a; font-weight: bold;">
+                    Payment received: {{ number_format($order->total_amount, 2) }} €
+                    @if($order->cardSummary()) ({{ $order->cardSummary() }}) @endif
+                </p>
+                @if(!empty($order->payment_details['receipt_url']))
+                    <p><a href="{{ $order->payment_details['receipt_url'] }}" style="color: #3b82f6; text-decoration: none;">View your payment receipt</a></p>
+                @endif
+                <p>We're now preparing your order.</p>
+            @else
+                <p>We'll contact you soon for further payment details.</p>
+            @endif
         </div>
 
         <div class="order-info">

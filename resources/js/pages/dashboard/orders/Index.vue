@@ -66,8 +66,10 @@
                         </Column>
                         <Column field="payment_status" header="Payment" sortable>
                             <template #body="slotProps">
-                                <Tag :value="slotProps.data.payment_status"
+                                <Tag :value="slotProps.data.payment_status?.replace(/_/g, ' ')"
                                     :severity="getPaymentStatusSeverity(slotProps.data.payment_status)" />
+                                <i v-if="slotProps.data.payment_method === 'stripe'" class="pi pi-credit-card ml-2 text-gray-500"
+                                    title="Card (Stripe)"></i>
                             </template>
                         </Column>
                         <Column field="created_at" header="Date" sortable>
@@ -239,7 +241,8 @@ const getPaymentStatusSeverity = (status) => {
     const s = status?.toLowerCase();
     if (s === 'paid') return 'success';
     if (s === 'pending') return 'warning';
-    if (s === 'failed' || s === 'refunded') return 'danger';
+    if (s === 'failed' || s === 'expired' || s === 'cancelled') return 'danger';
+    if (s === 'refunded' || s === 'partially_refunded') return 'secondary';
     return 'info';
 };
 

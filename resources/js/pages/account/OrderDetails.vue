@@ -123,12 +123,20 @@
                                     <div class="flex flex-col">
                                         <span class="text-surface-700 dark:text-surface-200 mb-1">{{
                                             getPaymentMethodLabel(order.payment_method) }}</span>
-                                        <span v-if="order.payment_method === 'stripe'"
-                                            class="text-surface-700 dark:text-surface-200 font-medium">**** ****
-                                            **** {{ order.card_last_four || 'XXXX' }}</span>
-                                        <span class="text-sm capitalize">Status: <Tag :value="order.payment_status"
+                                        <span v-if="order.payment_method === 'stripe' && order.card_last_four"
+                                            class="text-surface-700 dark:text-surface-200 font-medium capitalize">{{
+                                                order.card_brand || 'Card' }} •••• {{ order.card_last_four }}</span>
+                                        <span class="text-sm capitalize">Status: <Tag
+                                                :value="formatStatus(order.payment_status)"
                                                 :severity="getPaymentStatusSeverity(order.payment_status)"></Tag>
                                         </span>
+                                        <span v-if="Number(order.refunded_amount) > 0" class="text-sm mt-1">
+                                            Refunded: {{ formatCurrency(order.refunded_amount) }}
+                                        </span>
+                                        <a v-if="order.receipt_url" :href="order.receipt_url" target="_blank"
+                                            rel="noopener" class="text-sm text-primary-500 mt-1 hover:underline">
+                                            <i class="pi pi-external-link text-xs mr-1"></i>View payment receipt
+                                        </a>
                                     </div>
                                 </div>
                             </div>
@@ -244,7 +252,7 @@ function getPaymentMethodIcon(method) {
     switch (method) {
         case 'stripe': return 'pi pi-credit-card';
         case 'cod': return 'pi pi-wallet';
-        case 'bank_transfer': return 'pi pi-bank';
+        case 'bank_transfer': return 'pi pi-building-columns';
         default: return 'pi pi-question-circle';
     }
 }
@@ -267,10 +275,18 @@ function getPaymentStatusSeverity(status) {
             return 'warning';
         case 'failed':
         case 'cancelled':
+        case 'expired':
             return 'danger';
+        case 'refunded':
+        case 'partially_refunded':
+            return 'secondary';
         default:
             return 'info';
     }
+}
+
+function formatStatus(status) {
+    return (status || '').replace(/_/g, ' ');
 }
 </script>
 

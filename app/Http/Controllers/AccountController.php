@@ -59,6 +59,10 @@ class AccountController extends Controller
                 'created_at' => $order->created_at->format('d M Y, H:i'),
                 'payment_method' => $order->payment_method ?? 'Credit Card', // Example field
                 'payment_status' => $order->payment_status ?? 'Pending', // Example field'
+                'card_brand' => $order->payment_details['brand'] ?? null,
+                'card_last_four' => $order->payment_details['last4'] ?? null,
+                'receipt_url' => $order->payment_details['receipt_url'] ?? null,
+                'refunded_amount' => $order->refunded_amount,
                 'notes' => $order->notes ?? '',
 
                 // Financials

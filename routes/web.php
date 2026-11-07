@@ -10,6 +10,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\StripeWebhookController;
 // --- NEW CONTROLLERS ---
 use App\Http\Controllers\ArtworkController;
 use App\Http\Controllers\ArtistController;
@@ -156,6 +157,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
     Route::get('/orders/export', [AdminOrderController::class, 'exportOrders'])->name('orders.export');
     Route::get('/orders/{order:id}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::put('/orders/{order:id}', [AdminOrderController::class, 'update'])->name('orders.update');
+    Route::post('/orders/{order:id}/refund', [AdminOrderController::class, 'refund'])->name('orders.refund');
     Route::get('/orders/{order}/items/{item}/download', [App\Http\Controllers\Admin\OrderController::class, 'downloadArtwork'])
         ->name('orders.download-artwork');
     Route::resource('users', AdminUserController::class)->except(['show']);
@@ -167,6 +169,9 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
         Route::get('/general', [App\Http\Controllers\Admin\SettingsController::class, 'general'])->name('general');
         Route::get('/homepage', [App\Http\Controllers\Admin\SettingsController::class, 'homepage'])->name('homepage');
         Route::get('/pricing', [App\Http\Controllers\Admin\SettingsController::class, 'pricing'])->name('pricing');
+        Route::get('/payments', [App\Http\Controllers\Admin\SettingsController::class, 'payments'])->name('payments');
+        Route::post('/payments', [App\Http\Controllers\Admin\SettingsController::class, 'updatePayments'])->name('payments.update');
+        Route::post('/payments/test', [App\Http\Controllers\Admin\SettingsController::class, 'testStripe'])->name('payments.test');
         Route::post('/pricing-tiers', [PricingTierController::class, 'store'])->name('pricing-tiers.store');
         Route::put('/pricing-tiers/{pricingTier}', [PricingTierController::class, 'update'])->name('pricing-tiers.update');
         Route::delete('/pricing-tiers/{pricingTier}', [PricingTierController::class, 'destroy'])->name('pricing-tiers.destroy');
@@ -203,6 +208,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
     Route::post('/checkout/validate-coupon', [App\Http\Controllers\CheckoutController::class, 'validateCoupon'])->name('checkout.validate.coupon');
     Route::get('/checkout/complete/{order}', [CheckoutController::class, 'complete'])->name('checkout.complete');
+    Route::get('/checkout/stripe/success/{order}', [CheckoutController::class, 'stripeSuccess'])->name('checkout.stripe.success');
+    Route::get('/checkout/stripe/cancel/{order}', [CheckoutController::class, 'stripeCancel'])->name('checkout.stripe.cancel');
 });
+
+// Stripe webhook (public; CSRF-exempt in bootstrap/app.php; verified by signature)
+Route::post('/stripe/webhook', StripeWebhookController::class)->name('stripe.webhook');
 
 require __DIR__ . '/auth.php';

@@ -40,4 +40,11 @@ return [
         'key' => env('PICTUFY_API_KEY'),
     ],
 
+    // Fallback Stripe credentials. Keys saved in Dashboard > Settings > Payments take precedence.
+    'stripe' => [
+        'key' => env('STRIPE_KEY'),
+        'secret' => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    ],
+
 ];

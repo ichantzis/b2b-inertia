@@ -47,7 +47,8 @@
                                                 <span>{{ formatCurrency(order.total_amount) }}</span>
                                             </div>
                                         </div>
-                                        <div class="mb-2"><strong>Payment Method:</strong> {{ order.payment_method }}
+                                        <div class="mb-2"><strong>Payment Method:</strong> {{
+                                            order.payment_method_label || order.payment_method }}
                                         </div>
                                         <div>
                                             <label for="status"
@@ -423,7 +424,63 @@
                             </Card>
                         </div>
 
-                        <div class="md:col-span-1">
+                        <div class="md:col-span-1 space-y-6">
+                            <Card v-if="order.payment_method === 'stripe'">
+                                <template #title>
+                                    <div class="flex justify-between items-center">
+                                        <span class="flex items-center gap-2"><i class="pi pi-credit-card"></i>Stripe
+                                            Payment</span>
+                                        <Tag :value="formatStatus(order.payment_status)"
+                                            :severity="paymentStatusSeverity(order.payment_status)" />
+                                    </div>
+                                </template>
+                                <template #content>
+                                    <div class="space-y-2 text-sm">
+                                        <div v-if="order.card_summary" class="flex justify-between">
+                                            <span class="text-gray-500">Card</span>
+                                            <span class="font-medium capitalize">{{ order.card_summary }}</span>
+                                        </div>
+                                        <div v-if="order.paid_at" class="flex justify-between">
+                                            <span class="text-gray-500">Paid at</span>
+                                            <span>{{ order.paid_at }}</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-500">Amount</span>
+                                            <span class="font-medium">{{ formatCurrency(order.total_amount) }}</span>
+                                        </div>
+                                        <div v-if="Number(order.refunded_amount) > 0" class="flex justify-between">
+                                            <span class="text-gray-500">Refunded</span>
+                                            <span class="font-medium text-red-600">-{{
+                                                formatCurrency(order.refunded_amount) }}</span>
+                                        </div>
+                                        <div v-if="order.stripe_payment_intent_id" class="pt-2">
+                                            <span class="text-gray-500 block">Payment Intent</span>
+                                            <span class="font-mono text-xs break-all">{{ order.stripe_payment_intent_id
+                                                }}</span>
+                                        </div>
+                                        <div v-else-if="order.stripe_checkout_session_id" class="pt-2">
+                                            <span class="text-gray-500 block">Checkout Session</span>
+                                            <span class="font-mono text-xs break-all">{{
+                                                order.stripe_checkout_session_id }}</span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-3 pt-2">
+                                            <a v-if="order.stripe_dashboard_url" :href="order.stripe_dashboard_url"
+                                                target="_blank" rel="noopener"
+                                                class="text-primary-500 hover:underline"><i
+                                                    class="pi pi-external-link text-xs mr-1"></i>Stripe dashboard</a>
+                                            <a v-if="order.payment_details?.receipt_url"
+                                                :href="order.payment_details.receipt_url" target="_blank"
+                                                rel="noopener" class="text-primary-500 hover:underline"><i
+                                                    class="pi pi-receipt text-xs mr-1"></i>Receipt</a>
+                                        </div>
+                                    </div>
+                                </template>
+                                <template #footer v-if="Number(order.refundable_amount) > 0">
+                                    <Button type="button" label="Refund" icon="pi pi-replay" severity="danger"
+                                        outlined size="small" class="w-full" @click="openRefundDialog" />
+                                </template>
+                            </Card>
+
                             <Card>
                                 <template #title>Order Items ({{ order.items.length }})</template>
                                 <template #content>
@@ -486,6 +543,37 @@
                             :loading="orderForm.processing" />
                     </div>
                 </form>
+
+                <Dialog v-model:visible="refundDialogVisible" modal header="Refund via Stripe"
+                    :style="{ width: '28rem' }">
+                    <div class="space-y-4">
+                        <p class="text-sm text-gray-600">
+                            Refundable: <strong>{{ formatCurrency(order.refundable_amount) }}</strong>.
+                            The customer will be emailed and the money returned to their {{ order.card_summary ||
+                                'payment method' }}.
+                        </p>
+                        <div>
+                            <label for="refund_amount" class="block font-medium mb-1">Amount (€)</label>
+                            <InputNumber inputId="refund_amount" v-model="refundForm.amount" mode="currency"
+                                currency="EUR" locale="el-GR" :min="0.01" :max="Number(order.refundable_amount)"
+                                class="w-full" :invalid="!!refundForm.errors.amount" />
+                            <small v-if="refundForm.errors.amount" class="p-error">{{ refundForm.errors.amount
+                                }}</small>
+                        </div>
+                        <div>
+                            <label for="refund_reason" class="block font-medium mb-1">Reason</label>
+                            <Select inputId="refund_reason" v-model="refundForm.reason" :options="refundReasons"
+                                optionLabel="label" optionValue="value" class="w-full" showClear
+                                placeholder="(optional)" />
+                        </div>
+                    </div>
+                    <template #footer>
+                        <Button label="Cancel" severity="secondary" text @click="refundDialogVisible = false" />
+                        <Button :label="`Refund ${formatCurrency(refundForm.amount || 0)}`" icon="pi pi-replay"
+                            severity="danger" :loading="refundForm.processing" :disabled="!refundForm.amount"
+                            @click="submitRefund" />
+                    </template>
+                </Dialog>
                 <!-- <div v-if="$page.props.flash.success"
                     class="mt-4 p-4 bg-green-100 text-green-700 border border-green-300 rounded">
                     {{ $page.props.flash.success }}
@@ -624,8 +712,61 @@ const orderStatusOptions = ref([
 ]);
 const paymentStatusOptions = ref([
     { label: 'Pending', value: 'pending' }, { label: 'Paid', value: 'paid' },
-    { label: 'Failed', value: 'failed' }, { label: 'Refunded', value: 'refunded' },
+    { label: 'Failed', value: 'failed' }, { label: 'Expired', value: 'expired' },
+    { label: 'Cancelled', value: 'cancelled' }, { label: 'Partially refunded', value: 'partially_refunded' },
+    { label: 'Refunded', value: 'refunded' },
 ]);
+
+const formatStatus = (status) => (status || '').replace(/_/g, ' ');
+
+const paymentStatusSeverity = (status) => {
+    switch (status) {
+        case 'paid': return 'success';
+        case 'pending': return 'warn';
+        case 'failed':
+        case 'expired':
+        case 'cancelled': return 'danger';
+        case 'partially_refunded':
+        case 'refunded': return 'secondary';
+        default: return 'info';
+    }
+};
+
+// --- Stripe refunds ---
+const refundDialogVisible = ref(false);
+const refundReasons = [
+    { label: 'Requested by customer', value: 'requested_by_customer' },
+    { label: 'Duplicate', value: 'duplicate' },
+    { label: 'Fraudulent', value: 'fraudulent' },
+];
+const refundForm = useForm({ amount: null, reason: 'requested_by_customer' });
+
+const openRefundDialog = () => {
+    refundForm.clearErrors();
+    refundForm.amount = Number(props.order.refundable_amount);
+    refundDialogVisible.value = true;
+};
+
+const submitRefund = () => {
+    refundForm.post(route('dashboard.orders.refund', props.order.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            refundDialogVisible.value = false;
+        },
+    });
+};
+
+// Keep the editable status fields in sync when the server changes them (refunds, webhooks),
+// otherwise "Save All Changes" would overwrite them with stale values.
+watch(
+    () => [props.order.status, props.order.payment_status, props.order.transaction_id],
+    ([status, paymentStatus, transactionId]) => {
+        orderForm.status = status;
+        orderForm.payment_status = paymentStatus;
+        orderForm.transaction_id = transactionId || '';
+        orderForm.defaults({ status, payment_status: paymentStatus, transaction_id: transactionId || '' });
+    }
+);
 
 const getCountryName = (code) => {
     const country = countries.value.find(c => c.code === code);

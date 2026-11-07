@@ -10,11 +10,17 @@
                     <div class="card p-6 md:p-8">
                         <span class="text-surface-700 dark:text-surface-100 text-xl">Thanks, {{ order.billing_first_name
                             || 'Customer' }}!</span>
-                        <div class="text-surface-900 dark:text-surface-0 font-bold text-4xl my-2">Successful Order!
+                        <div class="text-surface-900 dark:text-surface-0 font-bold text-4xl my-2">{{ paymentState.title }}
                         </div>
-                        <p class="text-surface-700 dark:text-surface-100 text-xl mt-0 mb-6 p-0">
-                            Your order is being processed. We'll contact you soon for further payment details.
+                        <p class="text-surface-700 dark:text-surface-100 text-xl mt-0 mb-2 p-0">
+                            {{ paymentState.message }}
                         </p>
+                        <p v-if="order.card_summary || order.receipt_url" class="text-surface-600 mb-6 flex flex-wrap gap-4 items-center">
+                            <span v-if="order.card_summary" class="capitalize"><i class="pi pi-credit-card mr-1"></i>{{ order.card_summary }}</span>
+                            <a v-if="order.receipt_url" :href="order.receipt_url" target="_blank" rel="noopener"
+                                class="text-primary-500 hover:underline"><i class="pi pi-external-link text-xs mr-1"></i>Payment receipt</a>
+                        </p>
+                        <div v-else class="mb-6"></div>
                         <div
                             style="height: 3px; background: linear-gradient(90deg, var(--p-primary-color) 0%, rgba(var(--p-primary-rgb), 0) 50%);">
                         </div>
@@ -135,9 +141,10 @@
                                         <div class="flex flex-col">
                                             <span class="text-surface-700 dark:text-surface-200 mb-1">{{
                                                 getPaymentMethodLabel(order.payment_method) }}</span>
-                                            <span v-if="order.payment_method === 'stripe'"
-                                                class="text-surface-700 dark:text-surface-200 font-medium">**** ****
-                                                **** {{ order.card_last_four || 'XXXX' }}</span>
+                                            <span v-if="order.payment_method === 'stripe' && order.card_last_four"
+                                                class="text-surface-700 dark:text-surface-200 font-medium">
+                                                <span v-if="order.card_brand" class="capitalize mr-1">{{ order.card_brand }}</span>
+                                                **** **** **** {{ order.card_last_four }}</span>
                                             <span class="text-sm capitalize">Status: <Tag :value="order.payment_status"
                                                     :severity="getPaymentStatusSeverity(order.payment_status)"></Tag>
                                             </span>
@@ -225,6 +232,32 @@ const printOrder = () => {
 
 const orderItems = computed(() => {
     return props.order?.items || []; // Added safe navigation
+});
+
+const paymentState = computed(() => {
+    const o = props.order || {};
+    if (o.payment_method !== 'stripe') {
+        return {
+            title: 'Successful Order!',
+            message: "Your order is being processed. We'll contact you soon for further payment details.",
+        };
+    }
+    if (['paid', 'partially_refunded', 'refunded'].includes(o.payment_status)) {
+        return {
+            title: 'Payment Received!',
+            message: 'Thank you, your payment was successful and your order is being processed. A confirmation email is on its way.',
+        };
+    }
+    if (o.payment_status === 'pending') {
+        return {
+            title: 'Order Received',
+            message: "Your payment is being confirmed. We'll email you as soon as it's complete.",
+        };
+    }
+    return {
+        title: 'Payment Not Completed',
+        message: 'Your payment was not completed, so this order has not been processed. Your cart is still saved - please try again.',
+    };
 });
 
 // Add these computed properties to display country names

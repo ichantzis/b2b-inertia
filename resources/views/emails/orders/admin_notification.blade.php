@@ -230,7 +230,13 @@
                 <div class="info-col">
                     <div class="label">Payment Method</div>
                     <div class="value">
-                        {{ $order->payment_method === 'cod' ? 'Cash on Delivery' : 'Bank Transfer' }}
+                        {{ $order->paymentMethodLabel() }}
+                        @if($order->isStripe())
+                            <br><span style="color: #16a34a; font-weight: bold;">{{ $order->isPaid() ? 'PAID' : strtoupper($order->payment_status) }}</span>
+                            @if($order->cardSummary())
+                                <br><span style="font-size: 12px; color: #6b7280;">{{ $order->cardSummary() }}</span>
+                            @endif
+                        @endif
                     </div>
                 </div>
                 <div class="info-col">

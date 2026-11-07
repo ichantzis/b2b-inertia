@@ -20,14 +20,14 @@ class DashboardController extends Controller
         $currentQuarterStart = $now->copy()->startOfQuarter();
         $currentQuarterEnd = $now->copy()->endOfQuarter();
 
-        $revenue = Order::whereBetween('created_at', [$currentQuarterStart, $currentQuarterEnd])
+        $revenue = Order::countable()->whereBetween('created_at', [$currentQuarterStart, $currentQuarterEnd])
             ->sum('total_amount');
 
         // --- 2. Previous Quarter Revenue Calculation (for comparison) ---
         $previousQuarterStart = $now->copy()->subQuarter()->startOfQuarter();
         $previousQuarterEnd = $now->copy()->subQuarter()->endOfQuarter();
 
-        $previousRevenue = Order::whereBetween('created_at', [$previousQuarterStart, $previousQuarterEnd])
+        $previousRevenue = Order::countable()->whereBetween('created_at', [$previousQuarterStart, $previousQuarterEnd])
             ->sum('total_amount');
 
         // --- 3. Calculate Percentage Change (QoQ) ---
@@ -43,13 +43,13 @@ class DashboardController extends Controller
         $quarterLabel = 'Q' . $now->quarter . ' ' . $now->year;
 
         // --- 4. Basic Stats ---
-        $orderCount = Order::count();
+        $orderCount = Order::countable()->count();
         // Exclude admins from customer count if necessary
         $customerCount = User::where('role', '!=', 'admin')->count();
         
         // Calculate Average Order Value (AOV) based on the current quarter revenue or total revenue
         // Here we use the total historical revenue for a general AOV, or you can use $revenue for quarterly AOV
-        $totalHistoricalRevenue = Order::sum('total_amount');
+        $totalHistoricalRevenue = Order::countable()->sum('total_amount');
         $averageOrderValue = $orderCount > 0 ? $totalHistoricalRevenue / $orderCount : 0;
 
         // --- 5. Top Selling Frames (Color/Type) ---
@@ -95,7 +95,7 @@ class DashboardController extends Controller
             'quarterLabel' => $quarterLabel,
             
             'customerCount' => $customerCount,
-            'newOrders' => Order::where('created_at', '>=', now()->subWeek())->count(),
+            'newOrders' => Order::countable()->where('created_at', '>=', now()->subWeek())->count(),
             'newCustomers' => User::where('created_at', '>=', now()->subWeek())->count(),
             'averageOrderValue' => $averageOrderValue,
             

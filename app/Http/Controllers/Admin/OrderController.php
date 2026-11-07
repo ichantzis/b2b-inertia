@@ -16,6 +16,8 @@ use Barryvdh\DomPDF\Facade\Pdf; // For PDF (using barryvdh/laravel-dompdf)
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
 use App\Services\PictufyService;
+use App\Services\OrderPaymentService;
+use App\Services\StripeService;
 use App\Models\OrderItem;
 
 class OrderController extends Controller
@@ -63,6 +65,8 @@ class OrderController extends Controller
                 'total_amount' => $order->total_amount,
                 'status' => $order->status,
                 'payment_status' => $order->payment_status,
+                'payment_method' => $order->payment_method,
+                'payment_method_label' => $order->paymentMethodLabel(),
                 'created_at' => $order->created_at->format('Y-m-d H:i:s'),
                 'print_on_material_value' => $order->total_amount * 0.15,
             ]);
@@ -116,6 +120,15 @@ class OrderController extends Controller
                 'payment_method' => $order->payment_method,
                 'payment_status' => $order->payment_status,
                 'transaction_id' => $order->transaction_id,
+                'payment_method_label' => $order->paymentMethodLabel(),
+                'stripe_checkout_session_id' => $order->stripe_checkout_session_id,
+                'stripe_payment_intent_id' => $order->stripe_payment_intent_id,
+                'stripe_dashboard_url' => $order->stripeDashboardUrl(),
+                'paid_at' => $order->paid_at?->format('Y-m-d H:i:s'),
+                'refunded_amount' => $order->refunded_amount,
+                'refundable_amount' => $order->refundableAmount(),
+                'payment_details' => $order->payment_details,
+                'card_summary' => $order->cardSummary(),
                 'notes' => $order->notes,
                 'created_at' => $order->created_at->format('Y-m-d H:i:s'),
                 'updated_at' => $order->updated_at->format('Y-m-d H:i:s'),
@@ -153,7 +166,7 @@ class OrderController extends Controller
 
         $validatedData = $request->validate([
             'status' => ['required', Rule::in(['pending', 'processing', 'shipped', 'completed', 'delivered', 'cancelled', 'refunded'])],
-            'payment_status' => ['required', Rule::in(['pending', 'paid', 'failed', 'refunded'])],
+            'payment_status' => ['required', Rule::in(Order::PAYMENT_STATUSES)],
             'notes' => 'nullable|string|max:1000',
             'transaction_id' => 'nullable|string|max:255',
 
@@ -223,6 +236,44 @@ class OrderController extends Controller
         $order->update($validatedData);
 
         return redirect()->route('dashboard.orders.show', $order->id)->with('success', 'Order updated successfully.');
+    }
+
+    /**
+     * Refund a Stripe payment (full when no amount is given, otherwise partial).
+     */
+    public function refund(Request $request, Order $order, StripeService $stripe, OrderPaymentService $payments)
+    {
+        $refundable = $order->refundableAmount();
+
+        if ($refundable <= 0) {
+            return back()->with('error', 'This order has no refundable Stripe payment.');
+        }
+
+        $validated = $request->validate([
+            'amount' => ['nullable', 'numeric', 'min:0.01', 'max:' . $refundable],
+            'reason' => ['nullable', Rule::in(['requested_by_customer', 'duplicate', 'fraudulent'])],
+        ], [
+            'amount.max' => 'You can refund at most ' . number_format($refundable, 2) . ' €.',
+        ]);
+
+        $amount = isset($validated['amount']) ? round((float) $validated['amount'], 2) : $refundable;
+
+        try {
+            $refund = $stripe->refund($order, $amount, $validated['reason'] ?? null);
+        } catch (\Throwable $e) {
+            Log::error("Stripe refund failed for {$order->order_number}: " . $e->getMessage());
+
+            return back()->with('error', 'Stripe refund failed: ' . $e->getMessage());
+        }
+
+        $refundedNow = $refund->amount / 100;
+        // The charge.refunded webhook may already have recorded it; delta is 0 then (and it sent the email).
+        $delta = $payments->applyRefund($order, (float) $order->refunded_amount + $refundedNow);
+        if ($delta > 0) {
+            $payments->sendRefundNotification($order, $delta);
+        }
+
+        return back()->with('success', 'Refunded ' . number_format($refundedNow, 2) . ' € via Stripe.');
     }
 
     /**

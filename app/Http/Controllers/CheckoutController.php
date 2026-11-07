@@ -5,20 +5,23 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Coupon;
-use App\Services\SettingsService;
+use App\Services\OrderPaymentService;
+use App\Services\StripeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
-use App\Mail\NewOrderAdminNotification;
-use App\Mail\OrderConfirmation;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use App\Http\Controllers\CartController;
 
 class CheckoutController extends Controller
 {
-    // ... index method remains the same ...
+    public function __construct(
+        protected StripeService $stripe,
+        protected OrderPaymentService $payments,
+    ) {}
+
     public function index()
     {
         $user = Auth::user();
@@ -48,10 +51,11 @@ class CheckoutController extends Controller
             'user' => $user,
             'cartItems' => $cartItemsData,
             'cartTotal' => $cartTotal,
+            'paymentMethods' => $this->stripe->enabledPaymentMethods(),
         ]);
     }
 
-    public function store(Request $request, SettingsService $settings)
+    public function store(Request $request)
     {
         $user = Auth::user();
 
@@ -97,12 +101,13 @@ class CheckoutController extends Controller
             'shippingInfo.postalCode' => 'required_if:shippingIsDifferent,true|nullable|string|max:20',
             'shippingInfo.phone' => 'nullable|string|max:30',
 
-            'paymentMethod' => 'required|string|in:cod,bank_transfer',
+            'paymentMethod' => ['required', 'string', Rule::in($this->stripe->enabledPaymentMethods())],
             'notes' => 'nullable|string|max:1000',
             'coupon_code' => 'nullable|exists:coupons,code',
         ];
 
         $validatedData = $request->validate($validationRules);
+        $isStripe = $validatedData['paymentMethod'] === 'stripe';
 
         try {
             DB::beginTransaction();
@@ -124,9 +129,14 @@ class CheckoutController extends Controller
                     if ($coupon->type === 'fixed') {
                         $discountAmount = $coupon->value;
                     } else {
-                        $discountAmount = ($dbSubtotal * $coupon->value) / 100;
+                        $discountAmount = round(($dbSubtotal * $coupon->value) / 100, 2);
                     }
-                    $coupon->increment('used_count');
+                    $discountAmount = min($discountAmount, $dbSubtotal);
+
+                    // Stripe orders consume the coupon only once payment succeeds (OrderPaymentService::markPaid).
+                    if (!$isStripe) {
+                        $coupon->increment('used_count');
+                    }
                 }
             }
 
@@ -139,7 +149,7 @@ class CheckoutController extends Controller
                     'city'        => $billing['city'],
                     'postal_code' => $billing['postalCode'],
                     'country'     => $billing['country'],
-                    'phone'       => $billing['phone'],
+                    'phone'       => $billing['phone'] ?? null,
                 ];
                 if ($validatedData['wantsInvoice'] && !empty($invoice)) {
                     $userUpdates['company_name'] = $invoice['companyName'] ?? null;
@@ -212,26 +222,11 @@ class CheckoutController extends Controller
                 ]);
             }
 
-            $cartController->clearCart();
+            // Stripe: keep the cart until the payment succeeds, so a cancelled payment can be retried.
+            if (!$isStripe) {
+                $cartController->clearCart();
+            }
             DB::commit();
-
-            // ... Notifications (keep as is) ...
-             try {
-                $adminEmail = $settings->get('admin_notification_email', config('mail.from.address'));
-                if ($adminEmail) {
-                    Mail::to($adminEmail)->send(new NewOrderAdminNotification($order));
-                }
-            } catch (\Exception $e) {
-                Log::error("Failed to send admin notification: " . $e->getMessage());
-            }
-
-            try {
-                Mail::to($order->billing_email)->send(new OrderConfirmation($order));
-            } catch (\Exception $e) {
-                Log::error("Failed to send customer confirmation: " . $e->getMessage());
-            }
-
-            return Inertia::location(route('checkout.complete', $order));
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
@@ -241,17 +236,90 @@ class CheckoutController extends Controller
             Log::error('Order creation failed: ' . $e->getMessage(), ['exception' => $e]);
             return redirect()->route('checkout.index')->with('error', 'There was an issue placing your order.');
         }
+
+        if (!$isStripe) {
+            $this->payments->sendOrderPlacedNotifications($order);
+
+            return Inertia::location(route('checkout.complete', $order));
+        }
+
+        // --- STRIPE: hand over to the hosted Checkout page ---
+        try {
+            $session = $this->stripe->createCheckoutSession($order);
+            $order->update(['stripe_checkout_session_id' => $session->id]);
+
+            return Inertia::location($session->url);
+        } catch (\Throwable $e) {
+            Log::error('Stripe checkout session creation failed: ' . $e->getMessage(), ['order' => $order->order_number]);
+            $this->payments->markFailed($order);
+
+            return redirect()->route('checkout.index')
+                ->with('error', 'We could not start the card payment. Please try again or choose another payment method.');
+        }
     }
 
-    // ... complete, validateCoupon ...
+    /**
+     * Customer returns from Stripe after paying.
+     */
+    public function stripeSuccess(Request $request, Order $order)
+    {
+        $this->authorizeOrder($request, $order);
+
+        $sessionId = (string) $request->query('session_id', '');
+
+        if ($order->isStripe() && !$order->isPaid() && $sessionId !== '' && $sessionId === $order->stripe_checkout_session_id) {
+            try {
+                $session = $this->stripe->retrieveSession($sessionId);
+
+                if ($session->payment_status === \Stripe\Checkout\Session::PAYMENT_STATUS_PAID) {
+                    $this->payments->markPaid($order, $session);
+                }
+                // Otherwise (async methods) the webhook will finalise the order.
+            } catch (\Throwable $e) {
+                Log::error('Stripe success verification failed: ' . $e->getMessage(), ['order' => $order->order_number]);
+            }
+        }
+
+        return redirect()->route('checkout.complete', $order);
+    }
+
+    /**
+     * Customer pressed "back" on the Stripe page.
+     */
+    public function stripeCancel(Request $request, Order $order)
+    {
+        $this->authorizeOrder($request, $order);
+
+        if ($order->isStripe() && !$order->isPaid()) {
+            if ($order->stripe_checkout_session_id) {
+                $this->stripe->expireSession($order->stripe_checkout_session_id);
+            }
+            $this->payments->markCancelled($order);
+        }
+
+        return redirect()->route('checkout.index')
+            ->with('error', 'Payment was cancelled. Your cart is still saved - you can try again whenever you are ready.');
+    }
+
     public function complete(Request $request, Order $order)
     {
-        if ($request->user() && $request->user()->id !== $order->user_id) {
+        $this->authorizeOrder($request, $order);
+
+        return Inertia::render('CheckoutComplete', [
+            'order' => array_merge($order->load('items')->toArray(), [
+                'card_summary' => $order->cardSummary(),
+                'card_brand' => $order->payment_details['brand'] ?? null,
+                'card_last_four' => $order->payment_details['last4'] ?? null,
+                'receipt_url' => $order->payment_details['receipt_url'] ?? null,
+            ]),
+        ]);
+    }
+
+    protected function authorizeOrder(Request $request, Order $order): void
+    {
+        if (!$request->user() || $request->user()->id !== $order->user_id) {
             abort(403);
         }
-        return Inertia::render('CheckoutComplete', [
-            'order' => $order->load('items'), 
-        ]);
     }
 
     public function validateCoupon(Request $request)

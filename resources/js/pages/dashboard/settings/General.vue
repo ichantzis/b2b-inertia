@@ -45,24 +45,24 @@
                 </template>
                 <template #content>
                     <div class="flex items-center justify-between p-2 rounded">
-                        <div class="mr-4">
+                        <div class="mr-4 min-w-0 flex-1">
                             <div class="font-medium text-gray-800">Hide Prices for Guests</div>
                             <div class="text-sm text-gray-500">
                                 Users must log in to view prices/cart.
                             </div>
                         </div>
-                        <ToggleSwitch v-model="toggles.require_login_for_prices"
+                        <ToggleSwitch class="shrink-0" v-model="toggles.require_login_for_prices"
                             @change="updateToggle('require_login_for_prices')" />
                     </div>
                     <Divider />
                     <div class="flex items-center justify-between p-2 rounded">
-                        <div class="mr-4">
+                        <div class="mr-4 min-w-0 flex-1">
                             <div class="font-medium text-gray-800">Open Public Registration</div>
                             <div class="text-sm text-gray-500">
                                 If disabled, guests request access.
                             </div>
                         </div>
-                        <ToggleSwitch v-model="toggles.allow_public_registration"
+                        <ToggleSwitch class="shrink-0" v-model="toggles.allow_public_registration"
                             @change="updateToggle('allow_public_registration')" />
                     </div>
                 </template>

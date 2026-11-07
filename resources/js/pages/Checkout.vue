@@ -5,6 +5,10 @@
         <Container>
             <PageTitleSection title="Checkout" />
 
+            <Message v-if="page.props.flash?.error" severity="error" class="mt-4" :closable="false">
+                {{ page.props.flash.error }}
+            </Message>
+
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-6">
                 <div class="lg:col-span-2">
                     <form @submit.prevent="submit" class="space-y-6">
@@ -390,32 +394,24 @@
 
                             <div class="space-y-3 mt-6">
                                 <label class="block font-medium">Payment Method</label>
-                                <div class="flex flex-col md:flex-row md:gap-6">
-                                    <!-- Removed stripe payment method-->
-                                    <!-- <div class="flex items-center">
-                                        <RadioButton inputId="pmStripe" name="paymentMethod" value="stripe"
-                                            v-model="form.paymentMethod" />
-                                        <label for="pmStripe" class="ml-2">Card (Stripe)</label>
-                                    </div> -->
-                                    <!-- <div class="flex items-center">
-                                        <RadioButton inputId="pmCod" name="paymentMethod" value="cod"
-                                            v-model="form.paymentMethod" />
-                                        <label for="pmCod" class="ml-2">Cash on Delivery</label>
-                                    </div> -->
-                                    <div class="flex items-center">
-                                        <RadioButton inputId="pmBank" name="paymentMethod" value="bank_transfer"
-                                            v-model="form.paymentMethod" />
-                                        <label for="pmBank" class="ml-2">Bank Transfer</label>
+                                <div class="flex flex-col gap-3">
+                                    <div v-for="method in availableMethods" :key="method.value"
+                                        class="flex items-center">
+                                        <RadioButton :inputId="`pm_${method.value}`" name="paymentMethod"
+                                            :value="method.value" v-model="form.paymentMethod" />
+                                        <label :for="`pm_${method.value}`" class="ml-2 flex items-center gap-2">
+                                            <i :class="method.icon"></i>{{ method.label }}
+                                        </label>
                                     </div>
                                 </div>
-                                <p class="text-sm italic text-gray-600">We'll contact you for further payment details.
-                                </p>
+                                <p class="text-sm italic text-gray-600">{{ selectedMethod?.hint }}</p>
                                 <small v-if="form.errors.paymentMethod" class="p-error">{{ form.errors.paymentMethod
                                 }}</small>
                             </div>
 
-                            <Button label="Place Order" icon="pi pi-check" type="submit" @click="submit"
-                                class="mt-4 w-full" :loading="form.processing" />
+                            <Button :label="form.paymentMethod === 'stripe' ? 'Proceed to Payment' : 'Place Order'"
+                                :icon="form.paymentMethod === 'stripe' ? 'pi pi-lock' : 'pi pi-check'" type="submit"
+                                @click="submit" class="mt-4 w-full" :loading="form.processing" />
                         </template>
                     </Card>
                 </div>
@@ -444,11 +440,31 @@ import Fieldset from 'primevue/fieldset';
 import { useCountries } from '@/composables/useCountries';
 
 // Props
-const { cartItems, cartTotal, user } = defineProps({
+const { cartItems, cartTotal, user, paymentMethods } = defineProps({
     cartItems: Array,
     cartTotal: Number,
     user: Object,
+    paymentMethods: { type: Array, default: () => ['bank_transfer'] },
 });
+
+const PAYMENT_METHOD_INFO = {
+    stripe: {
+        label: 'Credit / Debit Card',
+        icon: 'pi pi-credit-card',
+        hint: "You'll be redirected to Stripe's secure payment page to complete your payment.",
+    },
+    bank_transfer: {
+        label: 'Bank Transfer',
+        icon: 'pi pi-building-columns',
+        hint: "We'll contact you for further payment details.",
+    },
+};
+
+const availableMethods = computed(() =>
+    paymentMethods
+        .filter((m) => PAYMENT_METHOD_INFO[m])
+        .map((m) => ({ value: m, ...PAYMENT_METHOD_INFO[m] }))
+);
 
 const page = usePage();
 // const initialCountry = countries.value.find(c => c.code === user.country) || null;
@@ -482,11 +498,13 @@ const form = useForm({
         streetAddress: '', city: '', stateOrCounty: '', postalCode: '', phone: '',
     },
     coupon_code: null,
-    paymentMethod: 'bank_transfer',
+    paymentMethod: paymentMethods[0] || 'bank_transfer',
     items: cartItems,
     totalAmount: cartTotal,
     notes: '',
 });
+
+const selectedMethod = computed(() => availableMethods.value.find((m) => m.value === form.paymentMethod));
 
 // European countries list
 // const countries = ref([
@@ -602,8 +620,7 @@ const formatPrice = (value) => {
 
 // Submit handler
 function submit() {
-    console.log('Submitting form:', form);
-
+    if (form.processing) return;
     form.post(route('checkout.store'));
 }
 

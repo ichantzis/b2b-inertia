@@ -16,6 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
             Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // Stripe posts webhooks without a CSRF token; they are verified by signature instead.
+        $middleware->validateCsrfTokens(except: [
+            'stripe/webhook',
+        ]);
+
         // Registering middleware aliases
         $middleware->alias([
             // Add other aliases here if you have them, for example:
