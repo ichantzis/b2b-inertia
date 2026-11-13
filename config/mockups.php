@@ -71,4 +71,16 @@ return [
         ['id' => '0072-sc-din-png', 'geometry' => 'square', 'corners' => [[0.1463, 0.2531], [0.6063, 0.2531], [0.6063, 0.7131], [0.1463, 0.7131]]],
     ],
 
+    /*
+    | Pictufy interior renders (the /artwork response's urls.interiors) shown in the gallery after
+    | the room mockups: allowed interior IDs per artwork geometry, in display order.
+    | Filtered server-side in ArtworkController::pictufyData(), whose result is cached per artwork
+    | for 24h, so edits here reach already-cached artworks within a day.
+    */
+    'pictufy_interiors' => [
+        'vertical' => ['31', '52', '75', '87', '94', '124', '1194', '1226', '1506', '1598'],
+        'horizontal' => ['36', '86', '645', '1162', '1600', '1870'],
+        'square' => ['39', '64', '129', '170', '652', '899', '1041', '1596'],
+    ],
+
 ];

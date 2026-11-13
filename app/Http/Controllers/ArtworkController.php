@@ -128,9 +128,9 @@ class ArtworkController extends Controller
             'userDiscount' => $userDiscount,
             // Pictufy data is deferred: the page renders from the local DB, then Inertia fetches
             // both props in one partial request (same group → one Pictufy call, cached 24h)
-            'interiors' => Inertia::defer(fn () => $this->pictufyData($artwork)['interiors'], 'pictufy'),
+            'interiors' => Inertia::defer(fn () => $this->pictufyData($artwork, $mockups)['interiors'], 'pictufy'),
             'similarArtworks' => Inertia::defer(
-                fn () => $this->localSimilarArtworks($this->pictufyData($artwork)['similar_ids']),
+                fn () => $this->localSimilarArtworks($this->pictufyData($artwork, $mockups)['similar_ids']),
                 'pictufy'
             ),
         ]);
@@ -140,23 +140,36 @@ class ArtworkController extends Controller
      * Interiors + similar artwork IDs from the Pictufy /artwork endpoint.
      * Memoized per request and cached per artwork for 24h (failed/empty API responses are not cached).
      *
-     * @return array{interiors: array, similar_ids: string[]}
+     * Pictufy returns every interior render it has (~175); only the ones whitelisted for the
+     * artwork's geometry in config/mockups.php (pictufy_interiors) are kept, in that order.
+     *
+     * @return array{interiors: array<int, array{url: string, short_name: ?string}>, similar_ids: string[]}
      */
-    private function pictufyData(Artwork $artwork): array
+    private function pictufyData(Artwork $artwork, MockupService $mockups): array
     {
         if ($this->pictufyData !== null) {
             return $this->pictufyData;
         }
 
-        $cacheKey = "pictufy_artwork_{$artwork->pictufy_id}";
+        $cacheKey = "pictufy_artwork_v2_{$artwork->pictufy_id}";
         $data = Cache::get($cacheKey);
 
         if ($data === null) {
             $response = $this->pictufy->getArtworkDetails($artwork->pictufy_id, ['similar_mode' => 'in-inventory']);
             $item = $response['items'][0] ?? null;
+            $apiInteriors = $item['urls']['interiors'] ?? [];
+            $geometry = $mockups->geometryFor($artwork);
 
             $data = [
-                'interiors' => $item['urls']['interiors'] ?? [],
+                'interiors' => collect(config("mockups.pictufy_interiors.{$geometry}", []))
+                    ->map(fn ($id) => $apiInteriors[$id] ?? null)
+                    ->filter(fn ($interior) => ! empty($interior['url']))
+                    ->map(fn ($interior) => [
+                        'url' => $interior['url'],
+                        'short_name' => $interior['short-name'] ?? null,
+                    ])
+                    ->values()
+                    ->all(),
                 'similar_ids' => collect($item['similar_artworks'] ?? [])
                     ->pluck('id')
                     ->filter()

@@ -14,7 +14,7 @@
     <meta name="twitter:description" :content="metaDescription" />
     <meta name="twitter:image" :content="metaImage" />
 
-    <component is="script" type="application/ld+json">
+    <component :is="'script'" type="application/ld+json">
       {{ JSON.stringify(jsonLd) }}
     </component>
 
@@ -463,7 +463,6 @@ import Tag from 'primevue/tag';
 import Divider from 'primevue/divider';
 import Container from '@/components/Container.vue';
 import Dialog from 'primevue/dialog';
-import DataView from 'primevue/dataview';
 import ProgressSpinner from 'primevue/progressspinner';
 import HeaderLayout from '@/layouts/HeaderLayout.vue';
 import ArtworkCustomizer from '@/components/ArtworkCustomizer.vue';
@@ -471,7 +470,6 @@ import { slugify } from '@/composables/utils.js';
 
 // Αρχικές εικόνες πλαισίου (μπορεί να χρειαστεί να προσθέσετε κι άλλες)
 import defaultCanvasImg from '@/../../public/images/frames/CANVAS_2X3_VERTICAL_OLIVE.png'; // Παλιό προεπιλεγμένο, τώρα 'olive'
-import verticalCanvasImg from '@/../../public/images/frames/Canvas_VERTICAL.png'; // Για 'noframe' vertical
 import verticalWalnutImg from '@/../../public/images/frames/vertical/VERTICAL_WALNUT.webp';
 import verticalBlacklImg from '@/../../public/images/frames/vertical/VERTICAL_BLACK.webp';
 import verticalNaturalImg from '@/../../public/images/frames/vertical/VERTICAL_NATURAL.webp';
@@ -500,7 +498,6 @@ import squareMockaImg from '@/../../public/images/frames/square/SQUARE_MOCKA.web
 import squareOakImg from '@/../../public/images/frames/square/SQUARE_OAK.webp';
 import squareSilverImg from '@/../../public/images/frames/square/SQUARE_SILVER.webp';
 import squareWalnutImg from '@/../../public/images/frames/square/SQUARE_WALNUT.webp';
-import squareNoFrameImg from '@/../../public/images/frames/SQUARE_NO-FRAME.jpg';
 
 // --- ΝΕΕΣ ΕΙΣΑΓΩΓΕΣ ΓΙΑ ΑΛΛΑ ΧΡΩΜΑΤΑ/ΓΕΩΜΕΤΡΙΕΣ (ΠΡΟΣΘΕΣΤΕ ΤΙΣ ΔΙΚΕΣ ΣΑΣ ΕΔΩ) ---
 // Παραδείγματα (αντικαταστήστε με τις πραγματικές διαδρομές):
@@ -526,10 +523,11 @@ const props = defineProps({
     default: () => []
   },
   // Deferred props (ArtworkController::pictufyData): undefined in $page.props until the partial request returns
-  // Pictufy interiors keyed by interior ID: { "31": { 'short-name', url }, ... }
+  // Whitelisted Pictufy interiors for this artwork's geometry, in display order: [{ url, short_name }]
+  // (config/mockups.php → pictufy_interiors)
   interiors: {
-    type: [Object, Array],
-    default: () => ({})
+    type: Array,
+    default: () => []
   },
   // Local artworks matching Pictufy's similar_artworks, in similarity order (ArtworkController::localSimilarArtworks)
   similarArtworks: {
@@ -687,13 +685,6 @@ const frameColorImagePaths = {
   }
 };
 
-// Configuration for allowed Interior IDs per geometry
-const INTERIOR_WHITELIST = {
-  vertical: ['31', '52', '75', '87', '94', '124', '1194', '1226', '1506', '1598'],
-  horizontal: ['36', '86', '645', '1162', '1600', '1870'],
-  square: ['39', '64', '129', '170', '652', '899', '1041', '1596']
-};
-
 
 const primaryArtworkGeometryType = computed(() => {
   // ... (η λογική παραμένει ίδια)
@@ -735,7 +726,7 @@ const selectedCanvas = computed(() => {
   // για κάθε συνδυασμό χρώματος/γεωμετρίας.
   // Προς το παρόν, υποθέτουμε ότι η τοποθέτηση είναι σταθερή ανά γεωμετρία, εκτός από το 'noframe'.
 
-  let details = {
+  const details = {
     url: imageUrl,
     aspectRatioClass: 'aspect-ratio-default', // Θα αντικατασταθεί παρακάτω
     isAngled: false, // Προεπιλογή, θα αλλάξει ανάλογα με τη γεωμετρία/στυλ
@@ -825,7 +816,6 @@ const galleryImages = computed(() => {
   const art = currentArtwork.value;
   if (!art) return [];
 
-  const geometry = primaryArtworkGeometryType.value;
   const title = typeof art.title === 'string' ? art.title : (art.title?.en || 'Artwork');
 
   // 1. The artwork in the selected frame (index 0; frame changes reset to it)
@@ -850,19 +840,15 @@ const galleryImages = computed(() => {
     });
   });
 
-  // 3. Pictufy interiors, only the whitelisted IDs for this geometry that exist in the API response
-  //    (object keys are strings, so '31' matches key "31"). Deferred: these join the gallery once loaded.
-  const availableInteriors = props.interiors || {};
-  (INTERIOR_WHITELIST[geometry] || []).forEach(id => {
-    const interior = availableInteriors[id];
-    if (interior && interior.url) {
-      images.push({
-        type: 'interior',
-        itemImageSrc: interior.url,
-        thumbnailImageSrc: interior.url, // Using same URL for thumb as interiors usually load fast
-        alt: interior['short-name'] || 'Interior View',
-      });
-    }
+  // 3. Pictufy interiors, already whitelisted for this geometry and ordered server-side
+  //    (ArtworkController::pictufyData). Deferred: these join the gallery once loaded.
+  (props.interiors || []).forEach(interior => {
+    images.push({
+      type: 'interior',
+      itemImageSrc: interior.url,
+      thumbnailImageSrc: interior.url, // Using same URL for thumb as interiors usually load fast
+      alt: interior.short_name || 'Interior View',
+    });
   });
 
   return images;
@@ -910,31 +896,6 @@ const availableColors = [
   { label: 'High Key', value: 'highkey', hex: '#FFFFFF' },
   { label: 'Low Key', value: 'lowkey', hex: '#000000' }
 ];
-
-// 2. Helper to find hex by name/value
-const getColorHex = (name) => {
-  if (!name) return '#cccccc';
-  const lowerName = name.toLowerCase();
-
-  // Map common API variances to our fixed values
-  if (lowerName === 'white') return '#FFFFFF'; // Map White -> High Key hex
-  if (lowerName === 'black') return '#000000'; // Map Black -> Low Key hex
-
-  const found = availableColors.find(c => c.value === lowerName || c.label.toLowerCase() === lowerName);
-  return found ? found.hex : '#cccccc'; // Default gray if unknown
-};
-
-// 3. Helper to get the correct filter value for URL
-const getColorValue = (name) => {
-  if (!name) return '';
-  const lowerName = name.toLowerCase();
-
-  if (lowerName === 'white') return 'highkey';
-  if (lowerName === 'black') return 'lowkey';
-
-  const found = availableColors.find(c => c.value === lowerName || c.label.toLowerCase() === lowerName);
-  return found ? found.value : lowerName;
-};
 
 const artworkColors = computed(() => {
   const art = currentArtwork.value;
@@ -1030,7 +991,7 @@ const generateCategorySlug = (categoryName) => {
   if (!categoryName || typeof categoryName !== 'string') {
     return '';
   }
-  let slug = slugify(categoryName);
+  const slug = slugify(categoryName);
   return `cat_${currentArtwork.value.artwork_type}_${slug}`;
 };
 
@@ -1047,17 +1008,6 @@ const navigateToCategory = (categoryName) => {
   }
 };
 
-const navigateToCategoryTrending = () => {
-  const categoryName = currentArtwork.value?.category;
-  if (!categoryName) return;
-
-  const categorySlug = generateCategorySlug(categoryName);
-
-  if (categorySlug) {
-    // Δημιουργία του path: /artworks/trending/cat_...
-    router.visit(route('artworks', { filters: `trending/${categorySlug}` }));
-  }
-};
 
 const navigateToArtworksWithTag = (tag) => {
   if (!tag) return;
