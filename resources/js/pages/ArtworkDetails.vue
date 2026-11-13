@@ -30,10 +30,10 @@
 
         <template v-if="galleryImages.length > 0 && galleryImages[currentIndex]">
           <div class="main-image-container" :class="{
-            'canvas-mode angled-canvas-mode': galleryImages[currentIndex].isPrimaryArtwork,
-            'normal-mode': !galleryImages[currentIndex].isPrimaryArtwork
+            'canvas-mode angled-canvas-mode': galleryImages[currentIndex].type === 'frame',
+            'normal-mode': galleryImages[currentIndex].type !== 'frame'
           }">
-            <template v-if="galleryImages[currentIndex].isPrimaryArtwork">
+            <template v-if="galleryImages[currentIndex].type === 'frame'">
               <div class="canvas-frame-wrapper">
                 <img v-if="selectedCanvas.url" :src="selectedCanvas.url" alt="Canvas Frame" class="canvas-frame-image"
                   fetchpriority="high" decoding="async" />
@@ -41,6 +41,14 @@
                   :alt="galleryImages[currentIndex].alt"
                   :style="{ top: selectedCanvas.artworkContainerStyle.top, left: selectedCanvas.artworkContainerStyle.left, width: selectedCanvas.artworkContainerStyle.width, height: selectedCanvas.artworkContainerStyle.height, transform: selectedCanvas.artworkTransform, transformOrigin: selectedCanvas.transformOrigin || 'center center', boxShadow: selectedCanvas.artworkShadow }"
                   @click="openPreview(currentIndex)" fetchpriority="high" decoding="async" />
+              </div>
+            </template>
+
+            <template v-else-if="galleryImages[currentIndex].type === 'mockup'">
+              <div class="normal-image-view-wrapper">
+                <MockupComposite :key="galleryImages[currentIndex].mockup.id" class="clickable"
+                  :mockup="galleryImages[currentIndex].mockup" :artwork-src="mockupArtworkSrc.medium"
+                  :alt="galleryImages[currentIndex].alt" @click="openPreview(currentIndex)" />
               </div>
             </template>
 
@@ -70,7 +78,9 @@
           <div ref="thumbnailRowRef" class="thumbnail-row-container">
             <div v-for="(img, idx) in galleryImages" :key="img.itemImageSrc + idx" class="thumbnail-item"
               :class="{ 'active-thumbnail': currentIndex === idx }" @click="selectThumbnail(idx)">
-              <img :src="img.thumbnailImageSrc" class="thumbnail-image-render" :alt="img.alt" />
+              <MockupComposite v-if="img.type === 'mockup'" :mockup="img.mockup"
+                :artwork-src="mockupArtworkSrc.thumb" :alt="img.alt" thumb lazy />
+              <img v-else :src="img.thumbnailImageSrc" class="thumbnail-image-render" :alt="img.alt" />
             </div>
           </div>
           <Button icon="pi pi-chevron-right" text class="thumb-nav-button" @click="scrollThumbnails('right')"
@@ -192,13 +202,18 @@
             :disabled="galleryImages.length <= 1" />
 
           <template v-if="galleryImages.length > 0 && galleryImages[currentIndex]">
-            <template v-if="galleryImages[currentIndex].isPrimaryArtwork">
+            <template v-if="galleryImages[currentIndex].type === 'frame'">
               <div class="canvas-frame-wrapper" :class="{ 'no-frame-mode': !selectedCanvas.url }"> <img
                   v-if="selectedCanvas.url" :src="selectedCanvas.url" alt="Canvas Frame" class="canvas-frame-image" />
                 <img :src="galleryImages[currentIndex].itemImageSrc" class="artwork-on-canvas"
                   :alt="galleryImages[currentIndex].alt"
                   :style="{ top: selectedCanvas.artworkContainerStyle.top, left: selectedCanvas.artworkContainerStyle.left, width: selectedCanvas.artworkContainerStyle.width, height: selectedCanvas.artworkContainerStyle.height, transform: selectedCanvas.artworkTransform, transformOrigin: selectedCanvas.transformOrigin || 'center center', boxShadow: selectedCanvas.artworkShadow }" />
               </div>
+            </template>
+            <template v-else-if="galleryImages[currentIndex].type === 'mockup'">
+              <MockupComposite :key="galleryImages[currentIndex].mockup.id" class="dialog-mockup"
+                :mockup="galleryImages[currentIndex].mockup" :artwork-src="mockupArtworkSrc.high"
+                :alt="galleryImages[currentIndex].alt" />
             </template>
             <template v-else>
               <img :src="galleryImages[currentIndex].itemImageSrc" class="preview-image-render"
@@ -416,6 +431,8 @@ import DataView from 'primevue/dataview';
 import ProgressSpinner from 'primevue/progressspinner';
 import HeaderLayout from '@/layouts/HeaderLayout.vue';
 import ArtworkCustomizer from '@/components/ArtworkCustomizer.vue';
+import MockupComposite from '@/components/MockupComposite.vue';
+import { mockupsForGeometry } from '@/config/mockups';
 import { slugify } from '@/composables/utils.js';
 
 // Αρχικές εικόνες πλαισίου (μπορεί να χρειαστεί να προσθέσετε κι άλλες)
@@ -736,41 +753,57 @@ const parsedKeywords = computed(() => {
   return raw.split(',').map(k => k.trim()).filter(Boolean).slice(0, 10);
 });
 
-// Gallery Images Computed Property with Interior Whitelisting
-const galleryImages = computed(() => {
-  if (!currentArtwork.value) return [];
+// Artwork image sizes used when compositing it into the room mockups
+const mockupArtworkSrc = computed(() => {
+  const art = currentArtwork.value || {};
+  return {
+    thumb: art.img_thumb || art.img_medium || art.img_high,
+    medium: art.img_medium || art.img_high,
+    high: art.img_high || art.img_medium,
+  };
+});
 
-  // 1. Start with the Main Artwork Image
+// Gallery: framed preview → client room mockups (composited) → whitelisted Pictufy interiors.
+// Item `type`: 'frame' | 'mockup' | 'interior'
+const galleryImages = computed(() => {
+  const art = currentArtwork.value;
+  if (!art) return [];
+
+  const geometry = primaryArtworkGeometryType.value;
+  const title = typeof art.title === 'string' ? art.title : (art.title?.en || 'Artwork');
+
+  // 1. The artwork in the selected frame (index 0; frame changes reset to it)
   const images = [
     {
-      itemImageSrc: currentArtwork.value.img_medium || currentArtwork.value.img_high,
-      thumbnailImageSrc: currentArtwork.value.img_thumb || currentArtwork.value.img_high,
-      alt: currentArtwork.value.title?.en || 'Main Artwork',
-      isPrimaryArtwork: true
+      type: 'frame',
+      itemImageSrc: art.img_medium || art.img_high,
+      thumbnailImageSrc: art.img_thumb || art.img_high,
+      alt: art.title?.en || 'Main Artwork',
     }
   ];
 
-  // 2. Get the geometry (default to 'vertical' if missing)
-  const geometry = currentArtwork.value.geometry ? currentArtwork.value.geometry.toLowerCase() : 'vertical';
+  // 2. Client mockups matching the artwork's geometry (see config/mockups.js)
+  mockupsForGeometry(geometry).forEach(mockup => {
+    images.push({
+      type: 'mockup',
+      mockup,
+      itemImageSrc: mockup.src,
+      thumbnailImageSrc: mockup.thumb,
+      alt: `${title} – room view`,
+    });
+  });
 
-  // 3. Get the list of allowed IDs for this geometry
-  const allowedIds = INTERIOR_WHITELIST[geometry] || [];
-
-  // 4. Get the raw interiors object from API
-  const availableInteriors = currentArtwork.value.interiors || {};
-
-  // 5. Loop through allowed IDs and add them if they exist in the API response
-  allowedIds.forEach(id => {
-    // We look up the ID in the available interiors object
-    // Note: Object keys are strings, so '31' matches key "31"
+  // 3. Pictufy interiors, only the whitelisted IDs for this geometry that exist in the API response
+  //    (object keys are strings, so '31' matches key "31")
+  const availableInteriors = art.interiors || {};
+  (INTERIOR_WHITELIST[geometry] || []).forEach(id => {
     const interior = availableInteriors[id];
-
     if (interior && interior.url) {
       images.push({
+        type: 'interior',
         itemImageSrc: interior.url,
         thumbnailImageSrc: interior.url, // Using same URL for thumb as interiors usually load fast
         alt: interior['short-name'] || 'Interior View',
-        isPrimaryArtwork: false
       });
     }
   });
@@ -1052,6 +1085,12 @@ const preloadFrameImages = (geometry) => {
       img.src = src;
     }
   });
+
+  // Room mockups for this geometry, so the mockup slides show instantly
+  mockupsForGeometry(geometry).forEach(({ src }) => {
+    const img = new Image();
+    img.src = src;
+  });
 };
 
 // Watch for geometry changes to preload relevant frames
@@ -1228,7 +1267,7 @@ const addToRecentlyViewed = (item) => {
 }
 
 
-/* Canvas Frame Styling (when galleryImages[currentIndex].isPrimaryArtwork is true) */
+/* Canvas Frame Styling (when galleryImages[currentIndex].type === 'frame') */
 .canvas-frame-wrapper {
   /* This applies to both main view and dialog view */
   position: absolute;
@@ -1579,6 +1618,15 @@ const addToRecentlyViewed = (item) => {
   /* top, left, width, height, transform are dynamically set via :style binding */
   object-fit: fill !important;
   /* As per existing style */
+}
+
+/* Room mockup in the dialog. Explicit viewport-based size because the dialog's own height
+   relies on -webkit-fill-available, which not every browser resolves. */
+.dialog-gallery-content .dialog-mockup {
+  width: calc(100vw - 2rem);
+  height: calc(100dvh - 2rem);
+  max-width: 100%;
+  max-height: 100%;
 }
 
 /* For normal interior images displayed in the dialog */
