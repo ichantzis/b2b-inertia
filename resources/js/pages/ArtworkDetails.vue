@@ -44,18 +44,11 @@
               </div>
             </template>
 
-            <template v-else-if="galleryImages[currentIndex].type === 'mockup'">
-              <div class="normal-image-view-wrapper">
-                <MockupComposite :key="galleryImages[currentIndex].mockup.id" class="clickable"
-                  :mockup="galleryImages[currentIndex].mockup" :artwork-src="mockupArtworkSrc.medium"
-                  :alt="galleryImages[currentIndex].alt" @click="openPreview(currentIndex)" />
-              </div>
-            </template>
-
             <template v-else>
               <div class="normal-image-view-wrapper">
                 <img :src="galleryImages[currentIndex].itemImageSrc" class="normal-image-render clickable"
-                  :alt="galleryImages[currentIndex].alt" @click="openPreview(currentIndex)" />
+                  :alt="galleryImages[currentIndex].alt" @click="openPreview(currentIndex)"
+                  @error="onGalleryImageError(galleryImages[currentIndex])" />
               </div>
             </template>
 
@@ -78,9 +71,8 @@
           <div ref="thumbnailRowRef" class="thumbnail-row-container">
             <div v-for="(img, idx) in galleryImages" :key="img.itemImageSrc + idx" class="thumbnail-item"
               :class="{ 'active-thumbnail': currentIndex === idx }" @click="selectThumbnail(idx)">
-              <MockupComposite v-if="img.type === 'mockup'" :mockup="img.mockup"
-                :artwork-src="mockupArtworkSrc.thumb" :alt="img.alt" thumb lazy />
-              <img v-else :src="img.thumbnailImageSrc" class="thumbnail-image-render" :alt="img.alt" />
+              <img :src="img.thumbnailImageSrc" class="thumbnail-image-render" :alt="img.alt"
+                @error="onGalleryImageError(img)" />
             </div>
           </div>
           <Button icon="pi pi-chevron-right" text class="thumb-nav-button" @click="scrollThumbnails('right')"
@@ -209,11 +201,6 @@
                   :alt="galleryImages[currentIndex].alt"
                   :style="{ top: selectedCanvas.artworkContainerStyle.top, left: selectedCanvas.artworkContainerStyle.left, width: selectedCanvas.artworkContainerStyle.width, height: selectedCanvas.artworkContainerStyle.height, transform: selectedCanvas.artworkTransform, transformOrigin: selectedCanvas.transformOrigin || 'center center', boxShadow: selectedCanvas.artworkShadow }" />
               </div>
-            </template>
-            <template v-else-if="galleryImages[currentIndex].type === 'mockup'">
-              <MockupComposite :key="galleryImages[currentIndex].mockup.id" class="dialog-mockup"
-                :mockup="galleryImages[currentIndex].mockup" :artwork-src="mockupArtworkSrc.high"
-                :alt="galleryImages[currentIndex].alt" />
             </template>
             <template v-else>
               <img :src="galleryImages[currentIndex].itemImageSrc" class="preview-image-render"
@@ -431,8 +418,6 @@ import DataView from 'primevue/dataview';
 import ProgressSpinner from 'primevue/progressspinner';
 import HeaderLayout from '@/layouts/HeaderLayout.vue';
 import ArtworkCustomizer from '@/components/ArtworkCustomizer.vue';
-import MockupComposite from '@/components/MockupComposite.vue';
-import { mockupsForGeometry } from '@/config/mockups';
 import { slugify } from '@/composables/utils.js';
 
 // Αρχικές εικόνες πλαισίου (μπορεί να χρειαστεί να προσθέσετε κι άλλες)
@@ -485,6 +470,11 @@ const props = defineProps({
   userDiscount: {
     type: Number,
     default: 0
+  },
+  // [{ id, src, thumb }] — room mockup images for this artwork (MockupService::forArtwork)
+  mockups: {
+    type: Array,
+    default: () => []
   }
 });
 
@@ -753,17 +743,16 @@ const parsedKeywords = computed(() => {
   return raw.split(',').map(k => k.trim()).filter(Boolean).slice(0, 10);
 });
 
-// Artwork image sizes used when compositing it into the room mockups
-const mockupArtworkSrc = computed(() => {
-  const art = currentArtwork.value || {};
-  return {
-    thumb: art.img_thumb || art.img_medium || art.img_high,
-    medium: art.img_medium || art.img_high,
-    high: art.img_high || art.img_medium,
-  };
-});
+// Gallery images that failed to load (e.g. a mockup that couldn't be generated) are dropped.
+const failedImageSrcs = ref([]);
 
-// Gallery: framed preview → client room mockups (composited) → whitelisted Pictufy interiors.
+function onGalleryImageError(image) {
+  if (image?.type === 'mockup' && !failedImageSrcs.value.includes(image.itemImageSrc)) {
+    failedImageSrcs.value.push(image.itemImageSrc);
+  }
+}
+
+// Gallery: framed preview → room mockups → whitelisted Pictufy interiors.
 // Item `type`: 'frame' | 'mockup' | 'interior'
 const galleryImages = computed(() => {
   const art = currentArtwork.value;
@@ -782,11 +771,12 @@ const galleryImages = computed(() => {
     }
   ];
 
-  // 2. Client mockups matching the artwork's geometry (see config/mockups.js)
-  mockupsForGeometry(geometry).forEach(mockup => {
+  // 2. Client room mockups for the artwork's geometry: single images with the artwork composited
+  //    in server-side (MockupService, config/mockups.php)
+  (props.mockups || []).forEach(mockup => {
+    if (failedImageSrcs.value.includes(mockup.src)) return;
     images.push({
       type: 'mockup',
-      mockup,
       itemImageSrc: mockup.src,
       thumbnailImageSrc: mockup.thumb,
       alt: `${title} – room view`,
@@ -1086,12 +1076,18 @@ const preloadFrameImages = (geometry) => {
     }
   });
 
-  // Room mockups for this geometry, so the mockup slides show instantly
-  mockupsForGeometry(geometry).forEach(({ src }) => {
+  // Full-size room mockups, so the mockup slides show instantly (the thumbnails already
+  // trigger their server-side generation)
+  (props.mockups || []).forEach(({ src }) => {
     const img = new Image();
     img.src = src;
   });
 };
+
+// Keep the index valid if a failed mockup is dropped from the gallery
+watch(() => galleryImages.value.length, (length) => {
+  if (currentIndex.value >= length) currentIndex.value = 0;
+});
 
 // Watch for geometry changes to preload relevant frames
 watch(primaryArtworkGeometryType, (newGeometry) => {
@@ -1618,15 +1614,6 @@ const addToRecentlyViewed = (item) => {
   /* top, left, width, height, transform are dynamically set via :style binding */
   object-fit: fill !important;
   /* As per existing style */
-}
-
-/* Room mockup in the dialog. Explicit viewport-based size because the dialog's own height
-   relies on -webkit-fill-available, which not every browser resolves. */
-.dialog-gallery-content .dialog-mockup {
-  width: calc(100vw - 2rem);
-  height: calc(100dvh - 2rem);
-  max-width: 100%;
-  max-height: 100%;
 }
 
 /* For normal interior images displayed in the dialog */

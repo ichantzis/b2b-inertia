@@ -16,6 +16,7 @@ use App\Http\Controllers\ArtworkController;
 use App\Http\Controllers\ArtistController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\ListController;
+use App\Http\Controllers\MockupController;
 // -----------------------
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\Route;
@@ -116,6 +117,23 @@ Route::get('/fetch-artworks', [ArtworkController::class, 'fetchData'])->name('ar
 
 // Single Artwork Details
 Route::get('/artwork/{id}/related', [ArtworkController::class, 'getRelatedContent'])->name('artwork.related');
+
+// Room mockup images with the artwork composited in (no extension in the URL, so web servers
+// with static-file rules for *.webp still hand the request to Laravel). Plain image responses:
+// no session/cookies/Inertia needed.
+Route::get('/mockups/{pictufyId}/{mockup}/{size}', [MockupController::class, 'show'])
+    ->where(['pictufyId' => '[0-9]+', 'mockup' => '[a-z0-9-]+', 'size' => 'main|thumb'])
+    ->middleware('throttle:120,1')
+    ->withoutMiddleware([
+        \Illuminate\Cookie\Middleware\EncryptCookies::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+        \App\Http\Middleware\HandleInertiaRequests::class,
+        \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
+    ])
+    ->name('mockups.show');
 Route::get('/artwork/{id}/{slug?}', [ArtworkController::class, 'show'])->name('artwork.details');
 
 

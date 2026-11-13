@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Artwork;
 use App\Models\Artist;
+use App\Services\MockupService;
 use App\Services\SettingsService;
 use App\Services\PictufyService;
 use App\Traits\BuildsArtworkQueries;
@@ -80,7 +81,7 @@ class ArtworkController extends Controller
     /**
      * Single Artwork Page (Equivalent to PictufyController@artworkDetails)
      */
-    public function show($id, $slug = null)
+    public function show(MockupService $mockups, $id, $slug = null)
     {
         $artwork = Artwork::where('id', $id)->orWhere('pictufy_id', $id)->with('relatedCategory')->firstOrFail();
         // Fetch interiors from Pictufy API temporarily
@@ -120,6 +121,7 @@ class ArtworkController extends Controller
 
         return Inertia::render('ArtworkDetails', [
             'artwork' => $artwork,
+            'mockups' => $mockups->forArtwork($artwork),
             'requireLoginForPrices' => $requireLogin,
             'pricingConfig' => $pricingConfig,
             'userDiscount' => $userDiscount,

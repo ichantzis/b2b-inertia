@@ -26,5 +26,8 @@ Schedule::command('pictufy:update-ranks --type=trending --limit=2000')->weeklyOn
 // Τρέχει κάθε Κυριακή στις 05:00 π.μ. (αφού τελειώσουν τα ranks)
 Schedule::command('pictufy:prune-expired')->weeklyOn(0, '05:00');
 
+// 4. Weekly: delete old room-mockup composites (regenerated on demand when viewed again)
+Schedule::command('mockups:prune')->weeklyOn(0, '05:30');
+
 // Sitemap generation (Existing)
 // Schedule::command('sitemap:generate')->dailyAt('06:00');
