@@ -181,9 +181,12 @@ class PictufyService
         return $this->getArtworks($params);
     }
 
-    public function getArtworkDetails($artworkId)
+    /**
+     * @param  array  $params  Extra API params, e.g. ['similar_mode' => 'in-inventory'] to get similar_artworks
+     */
+    public function getArtworkDetails($artworkId, array $params = [])
     {
-        return $this->request('artwork', ['artwork_id' => $artworkId]);
+        return $this->request('artwork', array_merge(['artwork_id' => $artworkId], $params));
     }
 
     public function getArtistIdBySlug($slug)

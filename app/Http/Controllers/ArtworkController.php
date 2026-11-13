@@ -9,6 +9,7 @@ use App\Services\SettingsService;
 use App\Services\PictufyService;
 use App\Traits\BuildsArtworkQueries;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,9 @@ class ArtworkController extends Controller
 {
     protected $settings;
     protected $pictufy;
+
+    /** Per-request memo for pictufyData() */
+    private ?array $pictufyData = null;
 
     use BuildsArtworkQueries;
 
@@ -84,9 +88,6 @@ class ArtworkController extends Controller
     public function show(MockupService $mockups, $id, $slug = null)
     {
         $artwork = Artwork::where('id', $id)->orWhere('pictufy_id', $id)->with('relatedCategory')->firstOrFail();
-        // Fetch interiors from Pictufy API temporarily
-        $artworkResponse = $this->pictufy->getArtworkDetails($id);
-        $artwork->interiors = $artworkResponse['items'][0]['urls']['interiors'] ?? [];
 
         // SEO Redirect
         $correctSlug = Str::slug($artwork->title);
@@ -125,7 +126,71 @@ class ArtworkController extends Controller
             'requireLoginForPrices' => $requireLogin,
             'pricingConfig' => $pricingConfig,
             'userDiscount' => $userDiscount,
+            // Pictufy data is deferred: the page renders from the local DB, then Inertia fetches
+            // both props in one partial request (same group → one Pictufy call, cached 24h)
+            'interiors' => Inertia::defer(fn () => $this->pictufyData($artwork)['interiors'], 'pictufy'),
+            'similarArtworks' => Inertia::defer(
+                fn () => $this->localSimilarArtworks($this->pictufyData($artwork)['similar_ids']),
+                'pictufy'
+            ),
         ]);
+    }
+
+    /**
+     * Interiors + similar artwork IDs from the Pictufy /artwork endpoint.
+     * Memoized per request and cached per artwork for 24h (failed/empty API responses are not cached).
+     *
+     * @return array{interiors: array, similar_ids: string[]}
+     */
+    private function pictufyData(Artwork $artwork): array
+    {
+        if ($this->pictufyData !== null) {
+            return $this->pictufyData;
+        }
+
+        $cacheKey = "pictufy_artwork_{$artwork->pictufy_id}";
+        $data = Cache::get($cacheKey);
+
+        if ($data === null) {
+            $response = $this->pictufy->getArtworkDetails($artwork->pictufy_id, ['similar_mode' => 'in-inventory']);
+            $item = $response['items'][0] ?? null;
+
+            $data = [
+                'interiors' => $item['urls']['interiors'] ?? [],
+                'similar_ids' => collect($item['similar_artworks'] ?? [])
+                    ->pluck('id')
+                    ->filter()
+                    ->map(fn ($id) => (string) $id)
+                    ->reject(fn ($id) => $id === (string) $artwork->pictufy_id)
+                    ->unique()
+                    ->values()
+                    ->all(),
+            ];
+
+            if ($item) {
+                Cache::put($cacheKey, $data, now()->addDay());
+            }
+        }
+
+        return $this->pictufyData = $data;
+    }
+
+    /**
+     * Map Pictufy similar IDs to local, published artworks, keeping the API's similarity order.
+     * Runs on every view, so artworks pruned since caching never show up.
+     */
+    private function localSimilarArtworks(array $similarIds)
+    {
+        if (empty($similarIds)) {
+            return [];
+        }
+
+        $local = Artwork::whereIn('pictufy_id', $similarIds)
+            ->where('grade', '>=', 1)
+            ->get(['id', 'pictufy_id', 'title', 'img_thumb', 'img_medium'])
+            ->keyBy(fn ($a) => (string) $a->pictufy_id);
+
+        return collect($similarIds)->map(fn ($id) => $local->get($id))->filter()->values();
     }
 
     /**

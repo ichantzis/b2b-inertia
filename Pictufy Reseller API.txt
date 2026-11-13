@@ -296,6 +296,10 @@ Input parameters
 artwork_id
 POSTintRequired
 ID of artwork to get details for
+similar_mode
+POSTstring (25)Not required
+Valid values  allin-inventorynot-in-inventory
+Adds a similar_artworks array of up to 30 visually similar artworks, each with exactly the same fields as the artwork itself. Omit this parameter and no similar_artworks key is returned at all. Choose which artworks may appear: "all" returns everything similar, "in-inventory" only artworks already in your inventory, and "not-in-inventory" only artworks you do not yet have.
 translate
 POSTboolNot required
 If set to true/1, metadata will be translated

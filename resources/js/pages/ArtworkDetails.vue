@@ -167,6 +167,55 @@
       <p>Loading artwork details or artwork not found...</p>
     </div>
 
+    <!-- ==========================================
+       MORE LIKE THIS (Pictufy similar_artworks, deferred prop)
+       ========================================== -->
+    <Deferred data="similarArtworks">
+      <template #fallback>
+        <section class="similar-artworks-section" aria-busy="true">
+          <h2 class="text-2xl md:text-3xl mb-8 text-center tracking-widest text-gray-900">
+            More like this
+          </h2>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 md:gap-4">
+            <Skeleton v-for="n in 6" :key="n" class="!w-full !h-auto aspect-square" />
+          </div>
+        </section>
+      </template>
+
+      <section v-if="similarArtworks.length > 0" class="similar-artworks-section">
+        <h2 class="text-2xl md:text-3xl mb-8 text-center tracking-widest text-gray-900">
+          More like this
+        </h2>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 md:gap-4">
+          <div v-for="item in visibleSimilarArtworks" :key="item.pictufy_id" class="artwork-container">
+            <Link :href="route('artwork.details', { id: item.pictufy_id, slug: slugify(item.title || 'artwork') })"
+              class="artwork-link">
+              <div class="relative aspect-square rounded flex items-center justify-center overflow-hidden">
+                <img v-if="item.img_thumb" :src="item.img_thumb" :alt="item.title || 'Untitled'" loading="lazy"
+                  decoding="async" class="similar-thumb" />
+                <div v-else class="no-image">No Image Available</div>
+
+                <div class="artwork-overlay">
+                  <div class="overlay-content">
+                    <span class="artwork-title">{{ item.title || 'Untitled' }}</span>
+                    <span class="artwork-id">ID: {{ item.pictufy_id }}</span>
+                  </div>
+                </div>
+              </div>
+            </Link>
+          </div>
+        </div>
+
+        <div v-if="!showAllSimilar && similarArtworks.length > SIMILAR_INITIAL_COUNT" class="mt-10 flex justify-center">
+          <button @click="showAllSimilar = true"
+            class="px-8 py-3 border border-black text-black bg-transparent hover:bg-black hover:text-white transition-colors duration-300 font-medium tracking-widest text-sm cursor-pointer">
+            Show more
+          </button>
+        </div>
+      </section>
+    </Deferred>
+
 
     <Dialog v-model:visible="previewVisible" modal :dismissableMask="true" class="image-preview-dialog"
       :closable="false" headerClass="p-dialog-custom-header" contentClass="p-dialog-custom-content" :pt="{
@@ -407,7 +456,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { router, Head as InertiaHead, usePage, Link } from '@inertiajs/vue3';
+import { router, Head as InertiaHead, usePage, Link, Deferred } from '@inertiajs/vue3';
 import axios from 'axios';
 import Button from 'primevue/button';
 import Tag from 'primevue/tag';
@@ -473,6 +522,17 @@ const props = defineProps({
   },
   // [{ id, src, thumb }] — room mockup images for this artwork (MockupService::forArtwork)
   mockups: {
+    type: Array,
+    default: () => []
+  },
+  // Deferred props (ArtworkController::pictufyData): undefined in $page.props until the partial request returns
+  // Pictufy interiors keyed by interior ID: { "31": { 'short-name', url }, ... }
+  interiors: {
+    type: [Object, Array],
+    default: () => ({})
+  },
+  // Local artworks matching Pictufy's similar_artworks, in similarity order (ArtworkController::localSimilarArtworks)
+  similarArtworks: {
     type: Array,
     default: () => []
   }
@@ -544,6 +604,13 @@ const canViewPrice = computed(() => {
 });
 
 const currentArtwork = computed(() => props.artwork);
+
+// --- MORE LIKE THIS ---
+const SIMILAR_INITIAL_COUNT = 12;
+const showAllSimilar = ref(false);
+const visibleSimilarArtworks = computed(() =>
+  showAllSimilar.value ? props.similarArtworks : props.similarArtworks.slice(0, SIMILAR_INITIAL_COUNT)
+);
 
 // --- RELATED PRODUCTS LOGIC ---
 const moreFromArtist = ref([]);
@@ -784,8 +851,8 @@ const galleryImages = computed(() => {
   });
 
   // 3. Pictufy interiors, only the whitelisted IDs for this geometry that exist in the API response
-  //    (object keys are strings, so '31' matches key "31")
-  const availableInteriors = art.interiors || {};
+  //    (object keys are strings, so '31' matches key "31"). Deferred: these join the gallery once loaded.
+  const availableInteriors = props.interiors || {};
   (INTERIOR_WHITELIST[geometry] || []).forEach(id => {
     const interior = availableInteriors[id];
     if (interior && interior.url) {
@@ -1854,6 +1921,22 @@ const addToRecentlyViewed = (item) => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* More like this: same horizontal padding as .artwork-content-container, so the grid lines up with .artwork-display-area */
+.similar-artworks-section {
+  padding: clamp(2rem, 4vw, 3rem) clamp(1rem, 2.5vw, 2rem);
+}
+
+.similar-artworks-section .artwork-container {
+  padding: 0;
+}
+
+.similar-artworks-section .similar-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
 }
 
 .no-image {
