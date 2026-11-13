@@ -31,6 +31,13 @@ const customThemePreset = definePreset(Preset, {
                     color: '#ffffff',
                     focusColor: '#ffffff',
                 },
+                // Darker than Aura's 700/500 for contrast against light Inter
+                text: {
+                    color: '{surface.800}',
+                    hoverColor: '{surface.900}',
+                    mutedColor: '{surface.600}',
+                    hoverMutedColor: '{surface.700}',
+                },
             },
             dark: {
                 primary: {

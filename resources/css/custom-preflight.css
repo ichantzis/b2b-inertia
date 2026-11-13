@@ -7,7 +7,7 @@ Change these two values to try other Inter weights (100-900) site-wide.
 */
 
 :root {
-    --body-font-weight: 200;
+    --body-font-weight: 300;
     --heading-font-weight: 400;
 }
 

@@ -221,36 +221,36 @@
   <section class="bg-[#eeebe3] text-[#3b2a1a] py-16 md:py-24">
     <Container>
       <div class="max-w-5xl mx-auto text-center px-4">
-        <h2 class="text-lg md:text-2xl font-semibold tracking-wide">
+        <h2 class="text-lg md:text-2xl tracking-wide">
           Manufacturing Specifications &amp; Material Quality
         </h2>
         <p class="text-3xl md:text-4xl mt-4">Hand Made in Greece. Crafted to Last.</p>
-        <p class="text-gray-500 mt-4 max-w-2xl mx-auto">
+        <p class="text-[#3b2a1a]/80 mt-4 max-w-2xl mx-auto">
           Every artwork is handcrafted in our Greek workshop, combining premium materials, specialist craftsmanship and
           professional production standards.
         </p>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-0 mt-12 md:divide-x divide-gray-400">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-0 mt-12 md:divide-x divide-[#3b2a1a]/20">
           <div class="px-6 flex flex-col items-center">
-            <svg class="w-12 h-12 text-gray-600" viewBox="0 0 48 48" fill="none" stroke="currentColor"
+            <svg class="w-12 h-12 text-[#3b2a1a]/70" viewBox="0 0 48 48" fill="none" stroke="currentColor"
               stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path
                 d="M24 44V20M24 30l-6-6M24 26l6-6M24 34H15a9 9 0 0 1-2-17.8A11 11 0 0 1 35 16.2 9 9 0 0 1 33 34h-9" />
             </svg>
-            <h3 class="mt-6 text-sm font-semibold uppercase">100% Solid Wood Frames</h3>
-            <p class="mt-4 text-xs text-gray-500 leading-relaxed text-justify">
+            <h3 class="mt-6 text-sm uppercase">100% Solid Wood Frames</h3>
+            <p class="mt-4 text-sm text-[#3b2a1a]/80 leading-relaxed text-center">
               FSC-certified Italian solid wood, carefully treated and crafted for lasting quality and stability.
             </p>
           </div>
 
           <div class="px-6 flex flex-col items-center">
-            <svg class="w-12 h-12 text-gray-600" viewBox="0 0 48 48" fill="none" stroke="currentColor"
+            <svg class="w-12 h-12 text-[#3b2a1a]/70" viewBox="0 0 48 48" fill="none" stroke="currentColor"
               stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M42 6 22 26M38 4l6 6-18 18-6-6z" />
               <path d="M20 28c-4-1-8 1-9 5-1 5-4 8-7 9 6 1 13 0 16-4 2-3 2-6 0-10z" />
             </svg>
-            <h3 class="mt-6 text-sm font-semibold uppercase">Enhanced Artwork Protection</h3>
-            <p class="mt-4 text-xs text-gray-500 leading-relaxed text-justify">
+            <h3 class="mt-6 text-sm uppercase">Enhanced Artwork Protection</h3>
+            <p class="mt-4 text-sm text-[#3b2a1a]/80 leading-relaxed text-center">
               Hand-applied protective coating in Oil Print (textured Finish) or Mono Print (for smooth matte Finish),
               providing a protective surface layer that helps reduce exposure to dust, humidity, UV-related fading, and
               everyday wear while enhancing colour depth.
@@ -258,14 +258,14 @@
           </div>
 
           <div class="px-6 flex flex-col items-center">
-            <svg class="w-12 h-12 text-gray-600" viewBox="0 0 48 48" fill="none" stroke="currentColor"
+            <svg class="w-12 h-12 text-[#3b2a1a]/70" viewBox="0 0 48 48" fill="none" stroke="currentColor"
               stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="31" r="7" />
               <circle cx="11" cy="31" r="2" />
               <path d="M11 24 33 8a7 7 0 0 1 9 10L18 38H46" />
             </svg>
-            <h3 class="mt-6 text-sm font-semibold uppercase">100% Pure Cotton Canvas</h3>
-            <p class="mt-4 text-xs text-gray-500 leading-relaxed text-justify">
+            <h3 class="mt-6 text-sm uppercase">100% Pure Cotton Canvas</h3>
+            <p class="mt-4 text-sm text-[#3b2a1a]/80 leading-relaxed text-center">
               Printed on premium 430 gsm, 100% pure Cotton Matte Canvas using CANON LUCIA PRO II pigment inks for
               exceptional colour accuracy, rich tones, sharp image definition, and long-lasting durability.
             </p>
