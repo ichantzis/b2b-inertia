@@ -192,51 +192,40 @@ const formattedTotalPrice = computed(() => {
     }).format(totalPrice.value);
 });
 
-const getArtworkThumb = () => {
-    return props.artwork?.img_thumb || props.artwork?.urls?.img_thumb || null;
-};
-
 const getArtworkTitle = () => {
     if (typeof props.artwork?.title === 'string') return props.artwork.title;
     return props.artwork?.title?.en || 'Artwork';
 };
 
+// Η τιμή ΔΕΝ στέλνεται: υπολογίζεται στον server (App\Services\PriceCalculator)
 const addToCartForm = useForm({
     artwork_id: props.artwork?.pictufy_id || null,
-    title: null,
     type: selectedType.value,
     frame: selectedCanvas.value,
     print_type: 'mono',
     size: isSquare.value ? selectedSquareSize.value : selectedSize.value,
-    quantity: quantity.value,
-    img_thumb: null,
-    price: basePrice.value, // ΣΗΜΑΝΤΙΚΟ: Στέλνουμε την αρχική τιμή στο Backend!
-    total: totalPrice.value
+    quantity: quantity.value
 });
 
 const addToCart = () => {
     addToCartForm.artwork_id = String(props.artwork.pictufy_id);
-    addToCartForm.title = getArtworkTitle();
     addToCartForm.type = selectedType.value;
     addToCartForm.frame = selectedCanvas.value;
     addToCartForm.print_type = selectedType.value === 'canvas' ? selectedPrintType.value : 'mono';
     addToCartForm.size = isSquare.value ? selectedSquareSize.value : selectedSize.value;
     addToCartForm.quantity = quantity.value;
-    addToCartForm.img_thumb = getArtworkThumb();
-    addToCartForm.price = basePrice.value; // ΣΗΜΑΝΤΙΚΟ: Στέλνουμε την αρχική τιμή
-    addToCartForm.total = totalPrice.value;
 
     addToCartForm.post(route('cart.store'), {
         preserveScroll: true,
         onSuccess: () => {
-            toast.add({ severity: 'success', summary: 'Added to cart', detail: `${quantity.value} x ${addToCartForm.title} added.`, life: 3000 });
+            toast.add({ severity: 'success', summary: 'Added to cart', detail: `${quantity.value} x ${getArtworkTitle()} added.`, life: 3000 });
         },
         onError: (errors) => {
             console.error('Failed to add item:', errors);
             toast.add({
                 severity: 'error',
                 summary: 'Error',
-                detail: 'Could not add item to cart. Please try again.',
+                detail: errors.size || 'Could not add item to cart. Please try again.',
                 life: 5000
             });
         }
@@ -280,9 +269,7 @@ watch(selectedType, (newType) => {
     }
 });
 
-watch([basePrice, quantity, selectedSize, selectedSquareSize, selectedPrintType], () => {
-    addToCartForm.price = basePrice.value; // Ενημερώνουμε με την αρχική τιμή
-    addToCartForm.total = totalPrice.value;
+watch([quantity, selectedSize, selectedSquareSize, selectedPrintType], () => {
     addToCartForm.size = isSquare.value ? selectedSquareSize.value : selectedSize.value;
     addToCartForm.quantity = quantity.value;
     if (selectedType.value === 'canvas') {
@@ -295,15 +282,11 @@ onMounted(() => {
         emit('frameChange', selectedCanvas.value);
     }
     addToCartForm.artwork_id = props.artwork?.pictufy_id ? String(props.artwork.pictufy_id) : '';
-    addToCartForm.title = getArtworkTitle();
     addToCartForm.type = selectedType.value;
     addToCartForm.frame = selectedCanvas.value;
     addToCartForm.print_type = selectedType.value === 'canvas' ? selectedPrintType.value : 'mono';
     addToCartForm.size = isSquare.value ? selectedSquareSize.value : selectedSize.value;
     addToCartForm.quantity = quantity.value;
-    addToCartForm.img_thumb = getArtworkThumb();
-    addToCartForm.price = basePrice.value;
-    addToCartForm.total = totalPrice.value;
 });
 
 watch([selectedType, selectedCanvas], () => {

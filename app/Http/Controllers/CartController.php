@@ -6,10 +6,12 @@ use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Artwork; // <--- Import Artwork Model
 use App\Services\PictufyService;
+use App\Services\PriceCalculator;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Inertia\Inertia;
 
@@ -17,7 +19,7 @@ class CartController extends Controller
 {
     protected $pictufyService;
 
-    public function __construct(PictufyService $pictufyService)
+    public function __construct(PictufyService $pictufyService, protected PriceCalculator $prices)
     {
         $this->pictufyService = $pictufyService;
     }
@@ -71,6 +73,7 @@ class CartController extends Controller
                 $existingItem = $userCart->items()
                     ->where('artwork_id', $sessionItem->artwork_id)
                     ->where('type', $sessionItem->type)
+                    ->where('print_type', $sessionItem->print_type ?? 'mono')
                     ->where('frame', $sessionItem->frame)
                     ->where('size', $sessionItem->size)
                     ->first();
@@ -92,6 +95,17 @@ class CartController extends Controller
     public function index()
     {
         $cart = $this->getCurrentCart(false);
+
+        if ($cart) {
+            $result = $this->repriceCart($cart);
+            if ($result['removed'] > 0) {
+                session()->now('error', 'Some items were removed from your cart because they are no longer available.');
+            }
+            if ($result['changed'] > 0 || $result['removed'] > 0) {
+                $this->shareCartData(); // header preview was built before repricing
+            }
+        }
+
         $cartTotal = $cart ? $this->calculateCartTotal($cart) : 0;
 
         $cartItemsData = $cart ? $cart->items->map(function ($item) {
@@ -118,18 +132,21 @@ class CartController extends Controller
      */
     public function store(Request $request)
     {
-        Log::info("Adding to cart: " . json_encode($request->all()));
-
+        // The price is never taken from the request: it is computed server-side by PriceCalculator.
         $validatedData = $request->validate([
             // Ensure the pictufy_id exists in our local artworks table
             'artwork_id' => 'required|string|max:50|exists:artworks,pictufy_id',
             'quantity' => 'required|integer|min:1',
-            'type' => 'required|string|max:20',
-            'print_type' => 'nullable|string|in:mono,oil',
-            'frame' => 'required|string|max:20',
+            'type' => ['required', 'string', Rule::in(PriceCalculator::TYPES)],
+            'print_type' => ['nullable', 'string', Rule::in(PriceCalculator::PRINT_TYPES)],
+            'frame' => ['required', 'string', Rule::in(PriceCalculator::FRAMES)],
             'size' => 'required|string|max:10',
-            'price' => 'required|numeric|min:0',
         ]);
+
+        // Posters have no oil option.
+        if ($validatedData['type'] === 'poster') {
+            $validatedData['print_type'] = 'mono';
+        }
 
         $cart = $this->getCurrentCart();
 
@@ -187,32 +204,24 @@ class CartController extends Controller
         // END FIX
         // -----------------------------------------------------------
 
-        // Use DB data for title/thumb if available, otherwise frontend input (if passed)
-        $title = $artwork ? $artwork->title : ($request->input('title') ?? 'Artwork');
-        $img_thumb = $artwork ? $artwork->img_thumb : ($request->input('img_thumb') ?? null);
+        // Τιμή καταλόγου + έκπτωση βαθμίδας (Tier), υπολογισμένη στον server
+        $priceData = $this->prices->priceFor(
+            $validatedData['type'],
+            $validatedData['frame'],
+            $validatedData['print_type'] ?? 'mono',
+            $validatedData['size'],
+            Auth::user()
+        );
 
-        // 1. Υπολογισμός τελικής τιμής βάσει της βαθμίδας (Tier) του χρήστη
-        $discountPercentage = 0;
-        if (Auth::check()) {
-            $user = Auth::user()->load('pricingTier');
-            $discountPercentage = $user->pricingTier ? $user->pricingTier->discount_percentage : 0;
+        if ($priceData === null) {
+            throw ValidationException::withMessages([
+                'size' => 'This size is not available for the selected option.',
+            ]);
         }
 
-        $basePrice = (float)$validatedData['price'];
-        $finalPrice = $basePrice;
-
-        if ($discountPercentage > 0) {
-            // Αν υπάρχει έκπτωση, αφαιρούμε το ποσοστό από την αρχική τιμή
-            $finalPrice = round($basePrice * (1 - ($discountPercentage / 100)), 2);
-        }
-
-        // 2. Αποθήκευση και των δύο τιμών στα δεδομένα του καλαθιού
-        $artworkDataForJson = [
-            'base_price' => $basePrice,
-            'price' => $finalPrice, // Η τελική τιμή που θα υπολογίσει τα σύνολα
-            'discount_percentage' => $discountPercentage, // Αποθηκεύουμε το % για το UI
-            'img_thumb' => $img_thumb,
-            'title' => $title,
+        $artworkDataForJson = $priceData + [
+            'img_thumb' => $artwork->img_thumb,
+            'title' => $artwork->title,
         ];
 
         // 2. Add/Update Item
@@ -279,6 +288,57 @@ class CartController extends Controller
         Session::forget('cart_id');
     }
 
+    /**
+     * Recompute every item's price from the current pricing_config and the current user's tier.
+     * Fixes stale (price list / tier changed) or tampered stored prices; items whose
+     * combination is no longer sold are deleted.
+     *
+     * @return array{changed: int, removed: int} changed = items whose charged price changed
+     */
+    public function repriceCart(Cart $cart): array
+    {
+        $cart->loadMissing('items');
+        $user = Auth::user();
+        $changed = 0;
+        $removed = 0;
+
+        foreach ($cart->items as $item) {
+            $priceData = $this->prices->priceFor(
+                (string) $item->type,
+                (string) $item->frame,
+                (string) ($item->print_type ?? 'mono'),
+                (string) $item->size,
+                $user
+            );
+
+            if ($priceData === null) {
+                $item->delete();
+                $removed++;
+
+                continue;
+            }
+
+            $current = (array) ($item->artwork_data ?? []);
+            $priceChanged = ! isset($current['price']) || (float) $current['price'] !== $priceData['price'];
+            $metaChanged = (float) ($current['base_price'] ?? -1) !== $priceData['base_price']
+                || (float) ($current['discount_percentage'] ?? -1) !== $priceData['discount_percentage'];
+
+            if ($priceChanged || $metaChanged) {
+                $item->artwork_data = array_merge($current, $priceData);
+                $item->save();
+            }
+            if ($priceChanged) {
+                $changed++;
+            }
+        }
+
+        if ($removed > 0) {
+            $cart->load('items');
+        }
+
+        return ['changed' => $changed, 'removed' => $removed];
+    }
+
     public function calculateCartTotal(Cart $cart): float
     {
         $cart->loadMissing('items');
@@ -290,7 +350,7 @@ class CartController extends Controller
         return $total;
     }
 
-    protected function shareCartData(): void
+    public function shareCartData(): void
     {
         $cartData = self::getSharedCartData();
         Inertia::share('cartCount', $cartData['cartCount']);

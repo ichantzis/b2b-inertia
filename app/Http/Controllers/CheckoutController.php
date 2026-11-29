@@ -28,6 +28,14 @@ class CheckoutController extends Controller
         $cartController = app(CartController::class);
         $cart = $cartController->getCurrentCart(false);
 
+        if ($cart) {
+            // Prices are always recomputed server-side before showing the total.
+            $repriced = $cartController->repriceCart($cart);
+            if ($repriced['changed'] > 0 || $repriced['removed'] > 0) {
+                $cartController->shareCartData();
+            }
+        }
+
         if (!$cart || $cart->items->isEmpty()) {
             return redirect()->route('cart.index')->withErrors(['cart' => 'Your cart is empty.']);
         }
@@ -66,6 +74,19 @@ class CheckoutController extends Controller
 
         if (!$cart || $cart->items->isEmpty()) {
             return redirect()->route('cart.index')->with('error', 'Your cart is empty.');
+        }
+
+        // Recompute prices server-side. If anything the customer was shown has changed
+        // (price list / tier updated, or a tampered stored price), send them back to review
+        // instead of charging an amount they didn't see.
+        $repriced = $cartController->repriceCart($cart);
+        if ($cart->items->isEmpty()) {
+            return redirect()->route('cart.index')
+                ->with('error', 'The items in your cart are no longer available.');
+        }
+        if ($repriced['changed'] > 0 || $repriced['removed'] > 0) {
+            return redirect()->route('checkout.index')
+                ->with('error', 'Prices in your cart have been updated. Please review your order before placing it.');
         }
 
         // Recalculate Subtotal from DB to ensure accuracy

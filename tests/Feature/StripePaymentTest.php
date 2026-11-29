@@ -73,6 +73,11 @@ class StripePaymentTest extends TestCase
 
     private function addCartItem(User $user): void
     {
+        // Checkout re-prices the cart server-side, so the stored price must match the price list.
+        app(SettingsService::class)->set('pricing_config', [
+            'poster_framed' => [['size' => '50x70', 'price' => 100]],
+        ]);
+
         $cart = Cart::create(['user_id' => $user->id]);
         CartItem::create([
             'cart_id' => $cart->id,
