@@ -38,6 +38,12 @@ const baseMenuItems = [
         route: route('dashboard.coupons.index'),
     },
     {
+        label: 'Newsletter',
+        icon: 'pi pi-fw pi-envelope',
+        routeName: 'dashboard.newsletter',
+        route: route('dashboard.newsletter.index'),
+    },
+    {
         key: 'settings-content', // Το μοναδικό κλειδί για το group των ρυθμίσεων
         label: 'Settings & Content',
         icon: 'pi pi-fw pi-cog',

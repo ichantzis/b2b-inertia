@@ -8,6 +8,7 @@ const form = useForm({
     email: '',
     password: '',
     password_confirmation: '',
+    newsletter: false,
 });
 
 const nameInput = useTemplateRef('name-input');
@@ -114,6 +115,17 @@ onMounted(() => {
                 >
                     {{ form.errors?.password_confirmation }}
                 </Message>
+            </div>
+
+            <div class="flex items-start gap-2">
+                <Checkbox
+                    v-model="form.newsletter"
+                    input-id="newsletter"
+                    binary
+                />
+                <label for="newsletter" class="text-sm leading-snug cursor-pointer">
+                    Subscribe to our newsletter. We'll email you a link to confirm, and you can unsubscribe at any time.
+                </label>
             </div>
 
             <div class="flex justify-end items-center pt-2">

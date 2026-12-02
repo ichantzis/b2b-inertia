@@ -59,6 +59,12 @@ Every page gets `auth.user`, `flash.success|error`, `cartCount`/`cartItemsPrevie
 - Carts work for guests (session) and users; `CartController::mergeSessionCart` merges on login. `CartController::store` normalizes size strings (`WxH`) to the artwork's geometry.
 - Checkout requires `auth` + `verified`; coupons are validated via `checkout.validate.coupon`. Orders are exported with `maatwebsite/excel` (`app/Exports/OrdersExport.php`); mails live in `app/Mail/`.
 
+### Newsletter
+- Double opt-in, local only (no external provider): `app/Services/NewsletterService.php` is the single entry point (`subscribe()` / `confirm()` / `unsubscribe()`), used by the footer form (`NewsletterController@store`, `throttle:newsletter` limiter in `AppServiceProvider`, `website` honeypot), the registration checkbox and the checkout checkbox.
+- `newsletter_subscribers.status` is `pending|subscribed|unsubscribed`; only confirmed rows count. Confirm/unsubscribe links are signed URLs (`NewsletterSubscriber::confirmUrl()` expires in 7 days, `unsubscribeUrl()` never), validated in the controller and rendered by `pages/newsletter/Status.vue`. Signed URLs break if `APP_URL`/scheme don't match the request (configure trusted proxies).
+- Admin is notified (`admin_notification_email`) on confirmation, not on sign-up. Admin list/export at `dashboard.newsletter.*` (`Admin\NewsletterSubscriberController`, `app/Exports/NewsletterSubscribersExport.php`, CSV/XLSX incl. per-row unsubscribe URL).
+- Unconfirmed rows older than 30 days are deleted by the scheduled `model:prune` (`NewsletterSubscriber::prunable`).
+
 ### Access control
 `admin` middleware (`AdminMiddleware`) uses `User::isAdmin()`; all `/dashboard/*` routes are `auth + verified + admin` and named `dashboard.*`. Registration may be gated by the `allow_public_registration` setting, with `AccessRequestController` as the alternative.
 

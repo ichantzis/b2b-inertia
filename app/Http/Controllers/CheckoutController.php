@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Coupon;
+use App\Models\NewsletterSubscriber;
+use App\Services\NewsletterService;
 use App\Services\OrderPaymentService;
 use App\Services\StripeService;
 use Illuminate\Http\Request;
@@ -22,7 +24,7 @@ class CheckoutController extends Controller
         protected OrderPaymentService $payments,
     ) {}
 
-    public function index()
+    public function index(NewsletterService $newsletter)
     {
         $user = Auth::user();
         $cartController = app(CartController::class);
@@ -60,10 +62,11 @@ class CheckoutController extends Controller
             'cartItems' => $cartItemsData,
             'cartTotal' => $cartTotal,
             'paymentMethods' => $this->stripe->enabledPaymentMethods(),
+            'isNewsletterSubscribed' => $newsletter->isSubscribed($user?->email),
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, NewsletterService $newsletter)
     {
         $user = Auth::user();
 
@@ -125,6 +128,7 @@ class CheckoutController extends Controller
             'paymentMethod' => ['required', 'string', Rule::in($this->stripe->enabledPaymentMethods())],
             'notes' => 'nullable|string|max:1000',
             'coupon_code' => 'nullable|exists:coupons,code',
+            'subscribeNewsletter' => 'nullable|boolean',
         ];
 
         $validatedData = $request->validate($validationRules);
@@ -256,6 +260,15 @@ class CheckoutController extends Controller
             DB::rollBack();
             Log::error('Order creation failed: ' . $e->getMessage(), ['exception' => $e]);
             return redirect()->route('checkout.index')->with('error', 'There was an issue placing your order.');
+        }
+
+        // Newsletter opt-in (double opt-in email). Must never block the order.
+        if (!empty($validatedData['subscribeNewsletter'])) {
+            try {
+                $newsletter->subscribe($billing['email'], NewsletterSubscriber::SOURCE_CHECKOUT, $user, $request->ip());
+            } catch (\Throwable $e) {
+                Log::error('Newsletter subscription at checkout failed: ' . $e->getMessage(), ['order' => $order->order_number]);
+            }
         }
 
         if (!$isStripe) {

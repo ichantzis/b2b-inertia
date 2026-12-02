@@ -31,5 +31,8 @@ Schedule::command('pictufy:prune-expired')
 // 4. Weekly: delete old room-mockup composites (regenerated on demand when viewed again)
 Schedule::command('mockups:prune')->weeklyOn(0, '05:30');
 
+// 5. Daily: delete newsletter sign-ups never confirmed within 30 days (NewsletterSubscriber::prunable)
+Schedule::command('model:prune', ['--model' => [\App\Models\NewsletterSubscriber::class]])->dailyAt('05:45');
+
 // Sitemap generation (Existing)
 // Schedule::command('sitemap:generate')->dailyAt('06:00');

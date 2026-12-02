@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\NewsletterSubscriber;
 use App\Models\User;
+use App\Services\NewsletterService;
 use App\Services\SettingsService;
 use App\Mail\WelcomeUser;
 use Illuminate\Auth\Events\Registered;
@@ -36,7 +38,7 @@ class RegisteredUserController extends Controller
      *
      * @throws \Illuminate\Validation\ValidationException
      */
-    public function store(Request $request, SettingsService $settings): RedirectResponse
+    public function store(Request $request, SettingsService $settings, NewsletterService $newsletter): RedirectResponse
     {
         if (!$settings->get('allow_public_registration', false)) {
             abort(403, 'Registration is closed.');
@@ -46,6 +48,7 @@ class RegisteredUserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'newsletter' => ['nullable', 'boolean'],
         ]);
 
         $user = User::create([
@@ -66,6 +69,21 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        return redirect(route('welcome', absolute: false));
+        $redirect = redirect(route('welcome', absolute: false));
+
+        // Newsletter opt-in (double opt-in: a confirmation email is sent)
+        if ($request->boolean('newsletter')) {
+            try {
+                $result = $newsletter->subscribe($user->email, NewsletterSubscriber::SOURCE_REGISTRATION, $user, $request->ip());
+
+                if ($result === NewsletterService::RESULT_CONFIRMATION_SENT) {
+                    $redirect->with('success', 'Welcome! Please check your inbox to confirm your newsletter subscription.');
+                }
+            } catch (\Throwable $e) {
+                Log::error('Newsletter subscription at registration failed: ' . $e->getMessage());
+            }
+        }
+
+        return $redirect;
     }
 }

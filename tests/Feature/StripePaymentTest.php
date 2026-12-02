@@ -91,7 +91,7 @@ class StripePaymentTest extends TestCase
     }
 
     /** Stripe calls are mocked; webhookSecret() keeps its real config-based behaviour. */
-    private function mockStripe(callable $extra = null): void
+    private function mockStripe(?callable $extra = null): void
     {
         $mock = Mockery::mock(StripeService::class, [app(SettingsService::class)])->makePartial();
         $mock->shouldReceive('retrievePaymentIntent')->andThrow(new \RuntimeException('offline'));

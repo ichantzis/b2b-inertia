@@ -38,7 +38,15 @@ class EmailVerificationTest extends TestCase
 
         Event::assertDispatched(Verified::class);
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
-        $response->assertRedirect(route('dashboard', absolute: false) . '?verified=1');
+        $response->assertRedirect(route('welcome', absolute: false) . '?verified=1');
+    }
+
+    public function test_verified_user_is_redirected_away_from_verification_prompt(): void
+    {
+        $user = User::factory()->create(); // factory users are already verified
+
+        $this->actingAs($user)->get('/verify-email')
+            ->assertRedirect(route('welcome', absolute: false));
     }
 
     public function test_email_is_not_verified_with_invalid_hash(): void

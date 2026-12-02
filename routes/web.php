@@ -17,6 +17,8 @@ use App\Http\Controllers\ArtistController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\ListController;
 use App\Http\Controllers\MockupController;
+use App\Http\Controllers\NewsletterController;
+use App\Http\Controllers\Admin\NewsletterSubscriberController;
 // -----------------------
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\Route;
@@ -73,6 +75,14 @@ Route::get('/', function (SettingsService $settingsService) {
 Route::get('/contact-us', [ContactController::class, 'index'])->name('contact.index');
 Route::post('/contact-us', [ContactController::class, 'store'])->name('contact.store');
 Route::post('/request-access', [AccessRequestController::class, 'store'])->name('access.request');
+
+// --- Newsletter (double opt-in; confirm/unsubscribe links are signed URLs checked in the controller) ---
+Route::post('/newsletter', [NewsletterController::class, 'store'])
+    ->middleware('throttle:newsletter')
+    ->name('newsletter.subscribe');
+Route::get('/newsletter/confirm/{subscriber}', [NewsletterController::class, 'confirm'])->name('newsletter.confirm');
+Route::get('/newsletter/unsubscribe/{subscriber}', [NewsletterController::class, 'unsubscribeForm'])->name('newsletter.unsubscribe');
+Route::post('/newsletter/unsubscribe/{subscriber}', [NewsletterController::class, 'unsubscribe'])->name('newsletter.unsubscribe.store');
 
 Route::get('/about-us', function () {
     return Inertia::render('About');
@@ -181,6 +191,11 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
     Route::resource('users', AdminUserController::class)->except(['show']);
     Route::patch('/coupons/{coupon}/toggle', [App\Http\Controllers\Admin\CouponController::class, 'toggleStatus'])->name('coupons.toggle');
     Route::resource('coupons', \App\Http\Controllers\Admin\CouponController::class)->names('coupons');
+    // --- NEWSLETTER ---
+    Route::get('/newsletter', [NewsletterSubscriberController::class, 'index'])->name('newsletter.index');
+    Route::get('/newsletter/export', [NewsletterSubscriberController::class, 'export'])->name('newsletter.export');
+    Route::patch('/newsletter/{subscriber}/unsubscribe', [NewsletterSubscriberController::class, 'unsubscribe'])->name('newsletter.unsubscribe');
+    Route::delete('/newsletter/{subscriber}', [NewsletterSubscriberController::class, 'destroy'])->name('newsletter.destroy');
     // --- SETTINGS ---
     Route::prefix('settings')->name('settings.')->group(function () {
         // GET Routes για τις 3 νέες σελίδες ρυθμίσεων

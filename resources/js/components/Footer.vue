@@ -15,20 +15,47 @@
                     </h3>
                     
                     <!-- Φόρμα: Σε κινητά το ένα κάτω από το άλλο, σε desktop δίπλα-δίπλα -->
-                    <div class="flex flex-col sm:flex-row w-full gap-3 justify-center items-center mb-4">
-                        <InputText 
+                    <form
+                        class="flex flex-col sm:flex-row w-full gap-3 justify-center items-center mb-4"
+                        novalidate
+                        @submit.prevent="subscribe"
+                    >
+                        <label for="newsletter-email" class="sr-only">Email address</label>
+                        <InputText
+                            id="newsletter-email"
+                            v-model="form.email"
+                            type="email"
+                            autocomplete="email"
                             placeholder="Enter your email"
-                            class="w-full sm:w-[400px] !rounded-full border-gray-400 px-6 py-3 text-gray-800 bg-white focus:border-black focus:ring-1 focus:ring-black" 
+                            :invalid="Boolean(form.errors.email)"
+                            class="w-full sm:w-[400px] !rounded-full border-gray-400 px-6 py-3 text-gray-800 bg-white focus:border-black focus:ring-1 focus:ring-black"
                         />
-                        <Button 
-                            label="Sign up" 
-                            class="!bg-[#171717] !text-white border-none hover:!bg-black font-medium px-8 py-3 !rounded-full shrink-0" 
+                        <!-- Honeypot κατά των bots: κρυφό πεδίο που οι πραγματικοί χρήστες δεν βλέπουν -->
+                        <input
+                            v-model="form.website"
+                            type="text"
+                            name="website"
+                            tabindex="-1"
+                            autocomplete="off"
+                            aria-hidden="true"
+                            class="absolute -left-[9999px] w-px h-px opacity-0"
                         />
-                    </div>
-                    
+                        <Button
+                            type="submit"
+                            label="Sign up"
+                            :loading="form.processing"
+                            class="!bg-[#171717] !text-white border-none hover:!bg-black font-medium px-8 py-3 !rounded-full shrink-0"
+                        />
+                    </form>
+                    <small v-if="form.errors.email" class="text-red-600 -mt-2 mb-2">
+                        {{ form.errors.email }}
+                    </small>
+
                     <!-- Νομικό Κείμενο (Disclaimer) -->
                     <p class="text-xs text-black font-medium mt-2">
-                        By subscribing, you agree to receive our newsletter and our Privacy Policy. You may unsubscribe at any time.
+                        By subscribing, you agree to receive our newsletter and to our
+                        <Link :href="route('policy.privacy')" class="!underline">Privacy Policy</Link>.
+                        You may unsubscribe at any time.
                     </p>
                     
                 </div>
@@ -173,10 +200,28 @@
 </template>
 
 <script setup>
-import { Link } from '@inertiajs/vue3';
+import { Link, useForm } from '@inertiajs/vue3';
 import Container from '@/components/Container.vue';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
+
+const form = useForm({
+    email: '',
+    website: '', // honeypot
+});
+
+const subscribe = () => {
+    form.post(route('newsletter.subscribe'), {
+        preserveScroll: true,
+        preserveState: true,
+        // Μόνο τα flash μηνύματα: οι σελίδες λίστας (infinite scroll) δεν ξαναφορτώνουν τα δεδομένα τους
+        only: ['flash'],
+        // Καθαρίζουμε το πεδίο μόνο αν πέτυχε (όχι σε flash.error, π.χ. throttle ή αποτυχία email)
+        onSuccess: (page) => {
+            if (page.props.flash?.success) form.reset();
+        },
+    });
+};
 </script>
 
 <style scoped>

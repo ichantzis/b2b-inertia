@@ -409,6 +409,14 @@
                                 }}</small>
                             </div>
 
+                            <div v-if="!isNewsletterSubscribed" class="flex items-start gap-2 mt-6">
+                                <Checkbox inputId="subscribeNewsletter" v-model="form.subscribeNewsletter" :binary="true" />
+                                <label for="subscribeNewsletter" class="text-sm leading-snug cursor-pointer">
+                                    Keep me updated with new collections and offers (newsletter). We'll email you a
+                                    link to confirm.
+                                </label>
+                            </div>
+
                             <Button :label="form.paymentMethod === 'stripe' ? 'Proceed to Payment' : 'Place Order'"
                                 :icon="form.paymentMethod === 'stripe' ? 'pi pi-lock' : 'pi pi-check'" type="submit"
                                 @click="submit" class="mt-4 w-full" :loading="form.processing" />
@@ -440,11 +448,12 @@ import Fieldset from 'primevue/fieldset';
 import { useCountries } from '@/composables/useCountries';
 
 // Props
-const { cartItems, cartTotal, user, paymentMethods } = defineProps({
+const { cartItems, cartTotal, user, paymentMethods, isNewsletterSubscribed } = defineProps({
     cartItems: Array,
     cartTotal: Number,
     user: Object,
     paymentMethods: { type: Array, default: () => ['bank_transfer'] },
+    isNewsletterSubscribed: { type: Boolean, default: false },
 });
 
 const PAYMENT_METHOD_INFO = {
@@ -502,6 +511,7 @@ const form = useForm({
     items: cartItems,
     totalAmount: cartTotal,
     notes: '',
+    subscribeNewsletter: false,
 });
 
 const selectedMethod = computed(() => availableMethods.value.find((m) => m.value === form.paymentMethod));
