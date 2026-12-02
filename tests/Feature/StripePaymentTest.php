@@ -15,7 +15,9 @@ use App\Services\SettingsService;
 use App\Services\StripeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Inertia\Testing\AssertableInertia as Assert;
 use Mockery;
+use Stripe\Checkout\Session;
 use Stripe\Refund;
 use Tests\TestCase;
 
@@ -30,6 +32,7 @@ class StripePaymentTest extends TestCase
         parent::setUp();
 
         config([
+            'services.stripe.key' => 'pk_test_dummy',
             'services.stripe.secret' => 'sk_test_dummy',
             'services.stripe.webhook_secret' => self::WEBHOOK_SECRET,
         ]);
@@ -289,19 +292,19 @@ class StripePaymentTest extends TestCase
         Mail::assertSent(OrderConfirmation::class, 1);
     }
 
-    public function test_stripe_checkout_keeps_cart_and_redirects_to_stripe(): void
+    public function test_stripe_checkout_keeps_cart_and_redirects_to_on_site_payment_page(): void
     {
         app(SettingsService::class)->set('payment_stripe_enabled', true);
         $this->mockStripe(function ($mock) {
             $mock->shouldReceive('createCheckoutSession')->once()->andReturn(
-                \Stripe\Checkout\Session::constructFrom(['id' => 'cs_test_new', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_new'])
+                Session::constructFrom(['id' => 'cs_test_new', 'client_secret' => 'cs_test_new_secret_abc'])
             );
         });
 
         $user = User::factory()->create();
         $this->addCartItem($user);
 
-        $this->actingAs($user)->post('/checkout', [
+        $response = $this->actingAs($user)->post('/checkout', [
             'billingInfo' => [
                 'firstName' => 'Jane', 'lastName' => 'Doe', 'email' => 'jane@example.com', 'country' => 'GR',
                 'streetAddress' => 'Street 1', 'city' => 'Athens', 'postalCode' => '10431',
@@ -309,16 +312,162 @@ class StripePaymentTest extends TestCase
             'wantsInvoice' => false,
             'shippingIsDifferent' => false,
             'paymentMethod' => 'stripe',
-        ], ['X-Inertia' => 'true'])
-            ->assertStatus(409)
-            ->assertHeader('X-Inertia-Location', 'https://checkout.stripe.com/c/pay/cs_test_new');
+        ], ['X-Inertia' => 'true']);
 
         $order = Order::firstOrFail();
+        $response->assertRedirect(route('checkout.pay', $order));
+
         $this->assertSame('stripe', $order->payment_method);
         $this->assertSame('pending', $order->payment_status);
         $this->assertSame('cs_test_new', $order->stripe_checkout_session_id);
         $this->assertSame(1, Cart::where('user_id', $user->id)->count(), 'Cart is kept until payment succeeds');
         Mail::assertNothingSent();
+    }
+
+    public function test_stripe_is_hidden_without_publishable_key(): void
+    {
+        config(['services.stripe.key' => null]);
+        app(SettingsService::class)->set('payment_stripe_enabled', true);
+
+        $this->assertSame(['bank_transfer'], app(StripeService::class)->enabledPaymentMethods());
+    }
+
+    // ------------------------------------------------------------------
+    // On-site payment page / return URL / cancel
+    // ------------------------------------------------------------------
+
+    private function stripeSession(string $status, string $paymentStatus = 'unpaid', array $extra = []): Session
+    {
+        return Session::constructFrom(array_merge([
+            'id' => 'cs_test_123',
+            'object' => 'checkout.session',
+            'status' => $status,
+            'payment_status' => $paymentStatus,
+            'payment_intent' => $paymentStatus === 'paid' ? 'pi_test_123' : null,
+            'client_secret' => 'cs_test_123_secret_abc',
+            'livemode' => false,
+        ], $extra));
+    }
+
+    public function test_pay_page_renders_payment_element_props_for_open_session(): void
+    {
+        $this->mockStripe(fn ($mock) => $mock->shouldReceive('retrieveSession')->with('cs_test_123')->andReturn($this->stripeSession('open')));
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user);
+
+        $this->actingAs($user)->get(route('checkout.pay', $order))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('CheckoutPayment')
+                ->where('stripe.clientSecret', 'cs_test_123_secret_abc')
+                ->where('stripe.publishableKey', 'pk_test_dummy')
+                ->where('order.order_number', $order->order_number)
+                ->where('billingAddress.address.country', 'GR'));
+    }
+
+    public function test_pay_page_is_forbidden_for_other_users(): void
+    {
+        $this->mockStripe();
+        $order = $this->makeOrder(User::factory()->create());
+
+        $this->actingAs(User::factory()->create())->get(route('checkout.pay', $order))->assertForbidden();
+    }
+
+    public function test_pay_page_with_expired_session_cancels_order(): void
+    {
+        $this->mockStripe(fn ($mock) => $mock->shouldReceive('retrieveSession')->andReturn($this->stripeSession('expired')));
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user);
+
+        $this->actingAs($user)->get(route('checkout.pay', $order))
+            ->assertRedirect(route('checkout.index'))
+            ->assertSessionHas('error');
+
+        $this->assertSame('expired', $order->fresh()->payment_status);
+    }
+
+    public function test_pay_page_for_paid_order_goes_to_complete_page(): void
+    {
+        $this->mockStripe(fn ($mock) => $mock->shouldNotReceive('retrieveSession'));
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user, ['payment_status' => 'paid', 'status' => 'processing']);
+
+        $this->actingAs($user)->get(route('checkout.pay', $order))
+            ->assertRedirect(route('checkout.complete', $order));
+    }
+
+    public function test_return_url_marks_completed_session_paid(): void
+    {
+        $this->mockStripe(fn ($mock) => $mock->shouldReceive('retrieveSession')->andReturn($this->stripeSession('complete', 'paid')));
+        $user = User::factory()->create();
+        $this->addCartItem($user);
+        $order = $this->makeOrder($user);
+
+        $this->actingAs($user)->get(route('checkout.stripe.success', $order) . '?session_id=cs_test_123')
+            ->assertRedirect(route('checkout.complete', $order));
+
+        $order->refresh();
+        $this->assertSame('paid', $order->payment_status);
+        $this->assertSame('pi_test_123', $order->stripe_payment_intent_id);
+        $this->assertSame(0, Cart::where('user_id', $user->id)->count());
+        Mail::assertSent(OrderConfirmation::class, 1);
+    }
+
+    public function test_return_url_with_open_session_sends_customer_back_to_payment(): void
+    {
+        $this->mockStripe(fn ($mock) => $mock->shouldReceive('retrieveSession')->andReturn($this->stripeSession('open')));
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user);
+
+        $this->actingAs($user)->get(route('checkout.stripe.success', $order) . '?session_id=cs_test_123')
+            ->assertRedirect(route('checkout.pay', $order))
+            ->assertSessionHas('error');
+
+        $this->assertSame('pending', $order->fresh()->payment_status);
+    }
+
+    public function test_return_url_ignores_foreign_session_id(): void
+    {
+        $this->mockStripe(fn ($mock) => $mock->shouldNotReceive('retrieveSession'));
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user);
+
+        $this->actingAs($user)->get(route('checkout.stripe.success', $order) . '?session_id=cs_test_other')
+            ->assertRedirect(route('checkout.complete', $order));
+
+        $this->assertSame('pending', $order->fresh()->payment_status);
+    }
+
+    public function test_edit_details_cancels_pending_payment_and_keeps_cart(): void
+    {
+        $this->mockStripe(function ($mock) {
+            $mock->shouldReceive('retrieveSession')->andReturn($this->stripeSession('open'));
+            $mock->shouldReceive('expireSession')->once()->with('cs_test_123');
+        });
+        $user = User::factory()->create();
+        $this->addCartItem($user);
+        $order = $this->makeOrder($user);
+
+        $this->actingAs($user)->post(route('checkout.stripe.cancel', $order))
+            ->assertRedirect(route('checkout.index'));
+
+        $this->assertSame('cancelled', $order->fresh()->payment_status);
+        $this->assertSame(1, Cart::where('user_id', $user->id)->count());
+    }
+
+    public function test_edit_details_never_cancels_a_completed_payment(): void
+    {
+        $this->mockStripe(function ($mock) {
+            $mock->shouldReceive('retrieveSession')->andReturn($this->stripeSession('complete', 'paid'));
+            $mock->shouldNotReceive('expireSession');
+        });
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user);
+
+        $this->actingAs($user)->post(route('checkout.stripe.cancel', $order))
+            ->assertRedirect(route('checkout.complete', $order));
+
+        $this->assertSame('paid', $order->fresh()->payment_status);
     }
 
     // ------------------------------------------------------------------

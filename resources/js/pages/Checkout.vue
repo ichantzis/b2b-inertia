@@ -417,8 +417,8 @@
                                 </label>
                             </div>
 
-                            <Button :label="form.paymentMethod === 'stripe' ? 'Proceed to Payment' : 'Place Order'"
-                                :icon="form.paymentMethod === 'stripe' ? 'pi pi-lock' : 'pi pi-check'" type="submit"
+                            <Button :label="form.paymentMethod === 'stripe' ? 'Continue to Payment' : 'Place Order'"
+                                :icon="form.paymentMethod === 'stripe' ? 'pi pi-arrow-right' : 'pi pi-check'" type="submit"
                                 @click="submit" class="mt-4 w-full" :loading="form.processing" />
                         </template>
                     </Card>
@@ -460,7 +460,7 @@ const PAYMENT_METHOD_INFO = {
     stripe: {
         label: 'Credit / Debit Card',
         icon: 'pi pi-credit-card',
-        hint: "You'll be redirected to Stripe's secure payment page to complete your payment.",
+        hint: "You'll enter your card details securely on the next step.",
     },
     bank_transfer: {
         label: 'Bank Transfer',

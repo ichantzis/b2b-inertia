@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Stripe\Checkout\Session as StripeSession;
 use App\Http\Controllers\CartController;
 
 class CheckoutController extends Controller
@@ -277,12 +278,12 @@ class CheckoutController extends Controller
             return Inertia::location(route('checkout.complete', $order));
         }
 
-        // --- STRIPE: hand over to the hosted Checkout page ---
+        // --- STRIPE: create the Checkout Session, then collect the card on our own payment page ---
         try {
             $session = $this->stripe->createCheckoutSession($order);
             $order->update(['stripe_checkout_session_id' => $session->id]);
 
-            return Inertia::location($session->url);
+            return redirect()->route('checkout.pay', $order);
         } catch (\Throwable $e) {
             Log::error('Stripe checkout session creation failed: ' . $e->getMessage(), ['order' => $order->order_number]);
             $this->payments->markFailed($order);
@@ -293,7 +294,69 @@ class CheckoutController extends Controller
     }
 
     /**
-     * Customer returns from Stripe after paying.
+     * On-site payment step: renders Stripe's Payment Element for the order's Checkout Session.
+     */
+    public function pay(Request $request, Order $order)
+    {
+        $this->authorizeOrder($request, $order);
+
+        if (!$order->isStripe() || $order->isPaid()) {
+            return redirect()->route('checkout.complete', $order);
+        }
+
+        if ($order->payment_status !== 'pending' || !$order->stripe_checkout_session_id) {
+            return redirect()->route('checkout.index')
+                ->with('error', 'This payment is no longer active. Your cart is still saved - please place the order again.');
+        }
+
+        try {
+            $session = $this->stripe->retrieveSession($order->stripe_checkout_session_id);
+        } catch (\Throwable $e) {
+            Log::error('Stripe session retrieval failed: ' . $e->getMessage(), ['order' => $order->order_number]);
+
+            return redirect()->route('checkout.index')
+                ->with('error', 'We could not load the card payment form. Please try again or choose another payment method.');
+        }
+
+        if ($session->status !== StripeSession::STATUS_OPEN) {
+            return $this->redirectForSession($order, $session);
+        }
+
+        $order->load('items');
+
+        return Inertia::render('CheckoutPayment', [
+            'order' => $order->only([
+                'order_number', 'total_amount', 'discount_amount', 'coupon_code',
+                'billing_first_name', 'billing_last_name', 'billing_email', 'billing_address',
+                'billing_city', 'billing_state_or_county', 'billing_postal_code', 'billing_country',
+            ]) + [
+                'items' => $order->items->map(fn ($item) => $item->only([
+                    'id', 'artwork_id', 'artwork_title', 'type', 'print_type', 'frame', 'size',
+                    'price', 'quantity', 'artwork_data',
+                ]))->all(),
+            ],
+            'subtotal' => round($order->items->sum(fn ($item) => (float) $item->price * $item->quantity), 2),
+            'stripe' => [
+                'publishableKey' => $this->stripe->publishableKey(),
+                'clientSecret' => $session->client_secret,
+            ],
+            // Prefills the Payment Element's billing fields (country / postcode) from the checkout form.
+            'billingAddress' => [
+                'name' => trim($order->billing_first_name . ' ' . $order->billing_last_name),
+                'address' => [
+                    'line1' => $order->billing_address,
+                    'city' => $order->billing_city,
+                    'state' => $order->billing_state_or_county,
+                    'postal_code' => $order->billing_postal_code,
+                    'country' => $order->billing_country,
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * return_url of the Checkout Session: Stripe.js sends the customer here after confirming
+     * the payment (also after 3DS or redirect-based payment methods).
      */
     public function stripeSuccess(Request $request, Order $order)
     {
@@ -301,38 +364,76 @@ class CheckoutController extends Controller
 
         $sessionId = (string) $request->query('session_id', '');
 
-        if ($order->isStripe() && !$order->isPaid() && $sessionId !== '' && $sessionId === $order->stripe_checkout_session_id) {
-            try {
-                $session = $this->stripe->retrieveSession($sessionId);
-
-                if ($session->payment_status === \Stripe\Checkout\Session::PAYMENT_STATUS_PAID) {
-                    $this->payments->markPaid($order, $session);
-                }
-                // Otherwise (async methods) the webhook will finalise the order.
-            } catch (\Throwable $e) {
-                Log::error('Stripe success verification failed: ' . $e->getMessage(), ['order' => $order->order_number]);
-            }
+        if (!$order->isStripe() || $order->isPaid() || $sessionId === '' || $sessionId !== $order->stripe_checkout_session_id) {
+            return redirect()->route('checkout.complete', $order);
         }
 
-        return redirect()->route('checkout.complete', $order);
+        try {
+            $session = $this->stripe->retrieveSession($sessionId);
+        } catch (\Throwable $e) {
+            Log::error('Stripe success verification failed: ' . $e->getMessage(), ['order' => $order->order_number]);
+
+            // The webhook will still finalise the order.
+            return redirect()->route('checkout.complete', $order);
+        }
+
+        return $this->redirectForSession($order, $session);
     }
 
     /**
-     * Customer pressed "back" on the Stripe page.
+     * "Edit details" on the payment page: abandon this payment and go back to the checkout form.
      */
     public function stripeCancel(Request $request, Order $order)
     {
         $this->authorizeOrder($request, $order);
 
-        if ($order->isStripe() && !$order->isPaid()) {
+        if ($order->isStripe() && !$order->isPaid() && $order->payment_status === 'pending') {
             if ($order->stripe_checkout_session_id) {
+                try {
+                    $session = $this->stripe->retrieveSession($order->stripe_checkout_session_id);
+
+                    // Paid in the meantime (e.g. in another tab): never cancel a completed payment.
+                    if ($session->status === StripeSession::STATUS_COMPLETE) {
+                        return $this->redirectForSession($order, $session);
+                    }
+                } catch (\Throwable $e) {
+                    Log::info('Stripe session retrieval on cancel failed: ' . $e->getMessage(), ['order' => $order->order_number]);
+                }
+
                 $this->stripe->expireSession($order->stripe_checkout_session_id);
             }
             $this->payments->markCancelled($order);
         }
 
         return redirect()->route('checkout.index')
-            ->with('error', 'Payment was cancelled. Your cart is still saved - you can try again whenever you are ready.');
+            ->with('success', 'Payment cancelled. Your cart is still saved - update your details and continue when you are ready.');
+    }
+
+    /**
+     * Where to send the customer for a Checkout Session's current state.
+     * The webhook remains the source of truth; this only speeds up the happy path.
+     */
+    protected function redirectForSession(Order $order, StripeSession $session)
+    {
+        if ($session->status === StripeSession::STATUS_COMPLETE) {
+            if ($session->payment_status === StripeSession::PAYMENT_STATUS_PAID) {
+                $this->payments->markPaid($order, $session);
+            }
+            // Otherwise (delayed payment methods) the webhook will finalise the order.
+
+            return redirect()->route('checkout.complete', $order);
+        }
+
+        if ($session->status === StripeSession::STATUS_EXPIRED) {
+            $this->payments->markExpired($order);
+
+            return redirect()->route('checkout.index')
+                ->with('error', 'Your payment session expired. Your cart is still saved - please place the order again.');
+        }
+
+        // Still open: e.g. the customer backed out of a bank / wallet redirect.
+        return redirect()->route('checkout.pay', $order)
+            ->with('error', 'Your payment was not completed. Please try again or use another payment method.');
     }
 
     public function complete(Request $request, Order $order)

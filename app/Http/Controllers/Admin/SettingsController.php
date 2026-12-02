@@ -219,7 +219,7 @@ class SettingsController extends Controller
         }
 
         if ($validated['payment_stripe_enabled'] && ! $stripe->isConfigured()) {
-            return back()->with('error', "Saved, but Stripe stays hidden at checkout until a {$stripe->mode()} secret key is set.");
+            return back()->with('error', "Saved, but Stripe stays hidden at checkout until both a {$stripe->mode()} publishable key and secret key are set.");
         }
         if ($validated['payment_stripe_enabled'] && ! $stripe->webhookSecret()) {
             return back()->with('error', 'Saved. Warning: no webhook signing secret is set - payments will not be confirmed reliably.');

@@ -50,9 +50,13 @@ class StripeService
         return $this->settings->getEncrypted("stripe_{$this->mode()}_webhook_secret") ?: config('services.stripe.webhook_secret');
     }
 
+    /**
+     * Both keys are needed: the secret key creates the session server-side and the
+     * publishable key loads the Payment Element on our checkout page.
+     */
     public function isConfigured(): bool
     {
-        return ! empty($this->secretKey());
+        return ! empty($this->secretKey()) && ! empty($this->publishableKey());
     }
 
     public function isEnabled(): bool
@@ -163,6 +167,8 @@ class StripeService
         ];
 
         $params = [
+            // Rendered on our own page with the Payment Element (no redirect to checkout.stripe.com).
+            'ui_mode' => Session::UI_MODE_ELEMENTS,
             'mode' => 'payment',
             'line_items' => $lineItems,
             'customer_email' => $order->billing_email,
@@ -174,14 +180,15 @@ class StripeService
             ],
             'locale' => 'auto',
             'expires_at' => now()->addMinutes(30)->timestamp,
+            // Where Stripe.js sends the customer after confirming (and back from 3DS / redirect-based methods).
+            // success_url / cancel_url are not allowed in elements mode.
             // {CHECKOUT_SESSION_ID} is substituted by Stripe, so it must not go through route() encoding.
-            'success_url' => route('checkout.stripe.success', $order) . '?session_id={CHECKOUT_SESSION_ID}',
-            'cancel_url' => route('checkout.stripe.cancel', $order),
+            'return_url' => route('checkout.stripe.success', $order) . '?session_id={CHECKOUT_SESSION_ID}',
         ];
 
         $discountCents = self::toCents($order->discount_amount ?? 0);
         if ($discountCents > 0) {
-            // Local coupons are mirrored as one-off Stripe coupons so the hosted page shows the discount.
+            // Local coupons are mirrored as one-off Stripe coupons so the session total includes the discount.
             $stripeCoupon = $this->client()->coupons->create([
                 'amount_off' => min($discountCents, $itemsTotalCents),
                 'currency' => self::CURRENCY,

@@ -29,8 +29,8 @@
                                 <Tag v-if="!stripeConfigured" value="Not configured" severity="warn" />
                             </div>
                             <div class="text-sm text-gray-500">
-                                Customers pay on Stripe's secure hosted page. Only shown at checkout when a secret key
-                                for the active mode is set.
+                                Customers enter their card on our checkout page (Stripe Payment Element). Only shown at
+                                checkout when a publishable key and a secret key for the active mode are set.
                             </div>
                         </div>
                         <ToggleSwitch class="shrink-0" v-model="form.payment_stripe_enabled" />
@@ -114,6 +114,8 @@
                                 key</label>
                             <InputText :id="`pk_${mode}`" v-model="form[`stripe_${mode}_publishable_key`]"
                                 class="w-full font-mono text-sm" :placeholder="`pk_${mode}_...`" autocomplete="off" />
+                            <small class="text-gray-500 block mt-1">Required. Used to show the card form on the
+                                checkout page.</small>
                             <small v-if="form.errors[`stripe_${mode}_publishable_key`]" class="text-red-500 block">
                                 {{ form.errors[`stripe_${mode}_publishable_key`] }}</small>
                         </div>
