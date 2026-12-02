@@ -32,7 +32,11 @@ Schedule::command('pictufy:prune-expired')
 Schedule::command('mockups:prune')->weeklyOn(0, '05:30');
 
 // 5. Daily: delete newsletter sign-ups never confirmed within 30 days (NewsletterSubscriber::prunable)
-Schedule::command('model:prune', ['--model' => [\App\Models\NewsletterSubscriber::class]])->dailyAt('05:45');
+//    and abandoned card checkouts older than 90 days (Order::prunable)
+Schedule::command('model:prune', ['--model' => [
+    \App\Models\NewsletterSubscriber::class,
+    \App\Models\Order::class,
+]])->dailyAt('05:45');
 
 // Sitemap generation (Existing)
 // Schedule::command('sitemap:generate')->dailyAt('06:00');

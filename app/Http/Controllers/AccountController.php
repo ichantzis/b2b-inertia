@@ -12,6 +12,7 @@ class AccountController extends Controller
     public function orders(Request $request)
     {
         $orders = Order::where('user_id', $request->user()->id)
+            ->withoutAbandoned()
             ->with('items')
             ->latest()
             ->paginate(10)

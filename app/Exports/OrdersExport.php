@@ -19,14 +19,16 @@ class OrdersExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoSi
 {
     protected $startDate;
     protected $endDate;
+    protected $showAbandoned;
     protected $totalOrders;
     protected $totalAmountSum;
     protected $totalPrintOnMaterialSum;
 
-    public function __construct(?Carbon $startDate, ?Carbon $endDate)
+    public function __construct(?Carbon $startDate, ?Carbon $endDate, bool $showAbandoned = false)
     {
         $this->startDate = $startDate;
         $this->endDate = $endDate;
+        $this->showAbandoned = $showAbandoned;
         $this->totalOrders = 0;
         $this->totalAmountSum = 0;
         $this->totalPrintOnMaterialSum = 0;
@@ -45,6 +47,9 @@ class OrdersExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoSi
             'notes'
         )->latest();
 
+        if (! $this->showAbandoned) {
+            $query->withoutAbandoned();
+        }
         if ($this->startDate) {
             $query->where('created_at', '>=', $this->startDate);
         }

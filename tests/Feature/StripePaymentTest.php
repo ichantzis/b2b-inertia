@@ -46,9 +46,8 @@ class StripePaymentTest extends TestCase
 
     private function makeOrder(User $user, array $overrides = []): Order
     {
-        $order = Order::create(array_merge([
+        return Order::create(array_merge([
             'user_id' => $user->id,
-            'order_number' => 'ORD-TEMP-' . uniqid(),
             'total_amount' => 100,
             'status' => 'pending',
             'billing_first_name' => 'Jane',
@@ -68,10 +67,6 @@ class StripePaymentTest extends TestCase
             'payment_status' => 'pending',
             'stripe_checkout_session_id' => 'cs_test_123',
         ], $overrides));
-
-        $order->update(['order_number' => 'ORD-' . str_pad($order->id, 5, '0', STR_PAD_LEFT)]);
-
-        return $order;
     }
 
     private function addCartItem(User $user): void
@@ -317,6 +312,7 @@ class StripePaymentTest extends TestCase
         $order = Order::firstOrFail();
         $response->assertRedirect(route('checkout.pay', $order));
 
+        $this->assertMatchesRegularExpression('/^ORD-\d{6}-[2-9A-HJKMNP-Z]{4}$/', $order->order_number);
         $this->assertSame('stripe', $order->payment_method);
         $this->assertSame('pending', $order->payment_status);
         $this->assertSame('cs_test_new', $order->stripe_checkout_session_id);

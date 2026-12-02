@@ -27,32 +27,55 @@ class OrderController extends Controller
      */
     public function index(Request $request)
     {
-        // 1. Capture Sort Parameters (Default to 'created_at' descending)
+        // 1. Sort parameters (default: newest first). Whitelisted, as they go into the SQL.
+        // Table column => what it sorts by. 'customer_name' is handled separately below.
+        $sortColumns = [
+            'id' => 'id',
+            'order_number' => 'order_number',
+            'total_amount' => 'total_amount',
+            'print_on_material_value' => 'total_amount', // a fixed 15% of the total
+            'status' => 'status',
+            'payment_status' => 'payment_status',
+            'created_at' => 'created_at',
+        ];
+
         $sortField = $request->input('sort', 'created_at');
-        $sortDirection = $request->input('direction', 'desc');
-
-        // 2. Security: Whitelist allowed columns to prevent SQL errors
-        $allowedSorts = ['id', 'order_number', 'total_amount', 'status', 'payment_status', 'created_at'];
-
-        if (!in_array($sortField, $allowedSorts)) {
+        if ($sortField !== 'customer_name' && ! array_key_exists($sortField, $sortColumns)) {
             $sortField = 'created_at';
         }
+        $sortDirection = $request->input('direction') === 'asc' ? 'asc' : 'desc';
 
-        // 3. Start Query (Removed 'latest()')
+        // 2. Start Query
         $query = Order::with('customer');
 
-        // 4. Apply Dynamic Sorting
-        $query->orderBy($sortField, $sortDirection);
+        // Abandoned card checkouts are hidden unless asked for
+        $showAbandoned = $request->boolean('show_abandoned');
+        if (! $showAbandoned) {
+            $query->withoutAbandoned();
+        }
 
-        // 5. Date Range Filtering (Existing Logic)
-        if ($request->filled('start_date') && $request->filled('end_date')) {
-            try {
-                $startDate = Carbon::parse($request->input('start_date'))->startOfDay();
-                $endDate = Carbon::parse($request->input('end_date'))->endOfDay();
-                $query->whereBetween('created_at', [$startDate, $endDate]);
-            } catch (\Exception $e) {
-                // Handle invalid date format
+        // 3. Sorting
+        if ($sortField === 'customer_name') {
+            // Same name the table shows: the account's name, else the billing name
+            $query->orderByRaw(
+                "COALESCE((SELECT name FROM users WHERE users.id = orders.user_id), CONCAT(billing_first_name, ' ', billing_last_name)) {$sortDirection}"
+            );
+        } else {
+            $query->orderBy($sortColumns[$sortField], $sortDirection);
+        }
+        // Tie-breaker: without it, rows with equal values (e.g. same status) can repeat or go missing across pages
+        $query->orderBy('id', $sortDirection);
+
+        // 4. Date range: either end may be left empty (same as the export)
+        try {
+            if ($request->filled('start_date')) {
+                $query->where('created_at', '>=', Carbon::parse($request->input('start_date'))->startOfDay());
             }
+            if ($request->filled('end_date')) {
+                $query->where('created_at', '<=', Carbon::parse($request->input('end_date'))->endOfDay());
+            }
+        } catch (\Exception) {
+            // Invalid date format: ignore the filter
         }
 
         $orders = $query->paginate(15)
@@ -73,8 +96,13 @@ class OrderController extends Controller
 
         return Inertia::render('dashboard/orders/Index', [
             'orders' => $orders,
-            // 6. Pass 'sort' and 'direction' back to Vue so the arrows highlight correctly
-            'filters' => $request->only(['start_date', 'end_date', 'sort', 'direction']),
+            // Sort as actually applied, so the table's arrows match and later requests keep it
+            'filters' => $request->only(['start_date', 'end_date']) + [
+                'sort' => $sortField,
+                'direction' => $sortDirection,
+                'show_abandoned' => $showAbandoned,
+            ],
+            'abandonedCount' => Order::abandoned()->count(),
         ]);
     }
 
@@ -285,9 +313,11 @@ class OrderController extends Controller
             'format' => ['required', Rule::in(['xlsx', 'pdf'])],
             'start_date' => 'nullable|date_format:Y-m-d',
             'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:start_date',
+            'show_abandoned' => 'nullable|boolean',
         ]);
 
         $format = $validatedData['format'];
+        $showAbandoned = $request->boolean('show_abandoned');
         $fileName = 'orders_export_' . now()->format('Ymd_His') . '.' . $format;
 
         $startDate = $request->filled('start_date') ? Carbon::parse($validatedData['start_date'])->startOfDay() : null;
@@ -295,12 +325,15 @@ class OrderController extends Controller
 
         // for Excel export app/Exports/OrdersExport.php is used
         if ($format === 'xlsx') {
-            return Excel::download(new OrdersExport($startDate, $endDate), $fileName);
+            return Excel::download(new OrdersExport($startDate, $endDate, $showAbandoned), $fileName);
         }
 
         // for PDF export we use this logic and the /resources/views/exports/orders_pdf.blade.php view
         if ($format === 'pdf') {
             $query = Order::with('items')->latest();
+            if (! $showAbandoned) {
+                $query->withoutAbandoned();
+            }
             if ($startDate) {
                 $query->where('created_at', '>=', $startDate);
             }

@@ -82,6 +82,7 @@ class DashboardController extends Controller
 
         // --- 8. Recent Orders ---
         $recentOrdersForDashboard = Order::with('customer')
+            ->withoutAbandoned()
             ->latest()
             ->take(5)
             ->get();

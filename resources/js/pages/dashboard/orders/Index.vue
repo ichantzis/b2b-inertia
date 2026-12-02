@@ -30,6 +30,15 @@
                                     :loading="exporting === 'pdf'" />
                             </div>
                         </div>
+                        <div class="flex items-center gap-2 mb-4">
+                            <ToggleSwitch v-model="filterForm.show_abandoned" inputId="show_abandoned"
+                                @change="applyFilters" />
+                            <label for="show_abandoned" class="text-sm cursor-pointer">
+                                Show abandoned card checkouts ({{ abandonedCount }})
+                            </label>
+                            <i class="pi pi-info-circle text-gray-400 text-sm"
+                                title="Card payments the customer left via 'Edit details' or that timed out at Stripe. Hidden from customers and deleted after 90 days." />
+                        </div>
                         <small v-if="filterForm.errors.start_date" class="p-error">{{ filterForm.errors.start_date
                         }}</small>
                         <small v-if="filterForm.errors.end_date" class="p-error mt-1">{{ filterForm.errors.end_date
@@ -124,58 +133,77 @@ import axios from 'axios'; // For making HTTP requests
 
 const props = defineProps({
     orders: Object, // Paginated order data from controller
-    filters: Object, // Applied filters (start_date, end_date)
+    filters: Object, // Applied filters (start_date, end_date, show_abandoned)
+    abandonedCount: { type: Number, default: 0 },
 });
 
+// Date picker value -> 'YYYY-MM-DD' in the admin's own time zone. toISOString() converts to UTC
+// first, which turns a date picked in Greece (UTC+2/+3) into the previous day.
+const toYmd = (value) => {
+    if (!(value instanceof Date)) {
+        return value || null;
+    }
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+};
+
+// 'YYYY-MM-DD' from the URL -> local Date, so the date picker shows it after a reload
+const fromYmd = (value) => {
+    if (!value) {
+        return null;
+    }
+    const [year, month, day] = value.split('-').map(Number);
+    return new Date(year, month - 1, day);
+};
+
 const filterForm = useForm({
-    start_date: props.filters?.start_date || null,
-    end_date: props.filters?.end_date || null,
+    start_date: fromYmd(props.filters?.start_date),
+    end_date: fromYmd(props.filters?.end_date),
+    show_abandoned: !!props.filters?.show_abandoned,
 });
+
+// Every request carries the date filters, the abandoned switch and the current sort, so
+// filtering, sorting and paging never drop each other. Empty values are left out of the URL.
+// No `page` unless given: a new filter or sort starts again at page 1.
+const listParams = (overrides = {}) => {
+    const params = {
+        start_date: toYmd(filterForm.start_date),
+        end_date: toYmd(filterForm.end_date),
+        show_abandoned: filterForm.show_abandoned ? 1 : null,
+        sort: props.filters?.sort,
+        direction: props.filters?.direction,
+        ...overrides,
+    };
+    return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== null && value !== undefined));
+};
+
+const visitList = (params, options = {}) => {
+    router.get(route('dashboard.orders.index'), params, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        ...options,
+    });
+};
 
 const exporting = ref(null); // To show loading state on export buttons: 'xlsx', 'pdf'
 
-const applyFilters = () => {
-    const filterData = {};
-    if (filterForm.start_date) {
-        // Format date to YYYY-MM-DD string if it's a Date object
-        filterData.start_date = filterForm.start_date instanceof Date
-            ? filterForm.start_date.toISOString().split('T')[0]
-            : filterForm.start_date;
-    }
-    if (filterForm.end_date) {
-        filterData.end_date = filterForm.end_date instanceof Date
-            ? filterForm.end_date.toISOString().split('T')[0]
-            : filterForm.end_date;
-    }
-    router.get(route('dashboard.orders.index'), filterData, {
-        preserveState: true,
-        preserveScroll: true,
-        replace: true,
-    });
-};
+const applyFilters = () => visitList(listParams());
 
+// Clears the filters but keeps the sort
 const clearFilters = () => {
-    filterForm.reset(); // Reset form fields
-    router.get(route('dashboard.orders.index'), {}, { // Navigate without filters
-        preserveState: true,
-        preserveScroll: true,
-        replace: true,
-    });
-};
-
-const formatDateForSubmit = (dateValue) => {
-    if (dateValue instanceof Date) {
-        return dateValue.toISOString().split('T')[0];
-    }
-    return dateValue; // Assume already string or null
+    // reset() would restore the values the page was opened with, not empty ones
+    filterForm.start_date = null;
+    filterForm.end_date = null;
+    filterForm.show_abandoned = false;
+    visitList(listParams());
 };
 
 const exportData = async (format) => {
     exporting.value = format;
     const exportParams = {
         format: format,
-        start_date: formatDateForSubmit(filterForm.start_date),
-        end_date: formatDateForSubmit(filterForm.end_date),
+        ...listParams(),
     };
 
     try {
@@ -202,8 +230,9 @@ const exportData = async (format) => {
                     try {
                         const errorJson = JSON.parse(reader.result);
                         alert(`Export failed: ${errorJson.message || 'Server error details.'}`);
-                    } catch (e) {
-                        alert(errorMessage);
+                    } catch {
+                        // errorMessage is already null here (set below to skip the generic alert)
+                        alert('Export failed. Please try again.');
                     }
                 };
                 reader.readAsText(error.response.data);
@@ -260,40 +289,19 @@ const first = computed(() => {
 
 // Handle lazy loading pagination with DataTable
 const onPage = (event) => {
-    router.get(route('dashboard.orders.index'), {
-        page: event.page + 1, // PrimeVue pages are 0-indexed
-        start_date: filterForm.start_date instanceof Date ? filterForm.start_date.toISOString().split('T')[0] : filterForm.start_date,
-        end_date: filterForm.end_date instanceof Date ? filterForm.end_date.toISOString().split('T')[0] : filterForm.end_date,
-    }, {
-        preserveState: true,
-        preserveScroll: false, // Usually scroll to top on page change
-        replace: true,
-    });
+    visitList(
+        listParams({ page: event.page + 1 }), // PrimeVue pages are 0-indexed
+        { preserveScroll: false }, // Scroll to top on page change
+    );
 };
 
+// PrimeVue sends sortField (e.g. 'total_amount') and sortOrder (1 = asc, -1 = desc).
+// Goes back to page 1: after re-sorting, the current page number no longer means anything.
 const onSort = (event) => {
-    // 1. PrimeVue sends: 
-    //    event.sortField (e.g., 'total_amount')
-    //    event.sortOrder (1 for ASC, -1 for DESC)
-
-    // 2. Map 1/-1 to 'asc'/'desc' for Laravel
-    const newDirection = event.sortOrder === 1 ? 'asc' : 'desc';
-
-    // 3. Reload page with new params
-    router.get(route('dashboard.orders.index'), {
-        // Keep existing search
-        search: props.filters.search,
-
-        // Apply new sort
+    visitList(listParams({
         sort: event.sortField,
-        direction: newDirection,
-
-        // Reset to page 1 (Important! Sorting changes the order, so page 5 might not exist or be relevant anymore)
-        page: 1,
-    }, {
-        preserveState: true,
-        preserveScroll: true, // Feels like an instant table update
-    });
+        direction: event.sortOrder === 1 ? 'asc' : 'desc',
+    }));
 };
 
 </script>
