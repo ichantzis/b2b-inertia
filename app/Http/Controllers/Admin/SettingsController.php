@@ -407,6 +407,16 @@ class SettingsController extends Controller
                     $message = 'Ο συγχρονισμός ξεκίνησε στο παρασκήνιο. Παρακαλώ περιμένετε μερικά λεπτά για την ολοκλήρωση.';
                     break;
 
+                case 'sync_lists':
+                    // 1. Λίστες (προσθήκη/ενημέρωση/διαγραφή) άμεσα — ~2 API calls, δεν χρειάζεται queue worker
+                    if (Artisan::call('pictufy:sync-all', ['--lists-only' => true]) !== 0) {
+                        return back()->with('error', 'Αποτυχία επικοινωνίας με το Pictufy. Οι λίστες δεν ενημερώθηκαν.');
+                    }
+                    // 2. Τα έργα των λιστών (αργό) στο παρασκήνιο
+                    Artisan::queue('pictufy:sync-all', ['--update-lists' => true]);
+                    $message = 'Οι λίστες ενημερώθηκαν. Τα έργα των λιστών συγχρονίζονται στο παρασκήνιο.';
+                    break;
+
                 case 'update_ranks':
                     Artisan::queue('pictufy:update-ranks', ['--type' => 'recommended', '--limit' => 2000]);
                     Artisan::queue('pictufy:update-ranks', ['--type' => 'best_selling', '--limit' => 1000]);

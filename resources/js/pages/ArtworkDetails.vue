@@ -110,55 +110,69 @@
         <Divider class="my-8" />
 
         <div class="product-info-section">
-          <h2 class="artwork-option">Product Information</h2>
+          <!-- Product Information ανοιχτό by default, Print Types κλειστό· ανοίγουν ανεξάρτητα -->
+          <Accordion multiple :value="['product-info']">
+            <AccordionPanel value="product-info">
+              <AccordionHeader>Product Information</AccordionHeader>
+              <AccordionContent>
+                <table class="w-full text-left border-collapse">
+                  <tbody>
+                    <tr class="border-b border-gray-100 last:border-0">
+                      <td class="py-3 pr-4 font-semibold text-gray-500 align-middle w-24 md:w-32">
+                        Artist
+                      </td>
+                      <td class="py-3 align-middle">
+                        <Tag v-if="currentArtwork.artist_username" :value="currentArtwork.artist" severity="info"
+                          @click="navigateToArtist(currentArtwork.artist_username)"
+                          :pt="{ root: { class: 'text-base cursor-pointer hover:brightness-95 transition-all' } }" />
+                        <span v-else class="text-gray-900 font-medium">{{ currentArtwork.artist }}</span>
+                      </td>
+                    </tr>
+      
+                    <tr v-if="parsedKeywords.length > 0" class="border-b border-gray-100 last:border-0">
+                      <td class="py-3 pr-4 font-semibold text-gray-500 align-middle">
+                        Keywords
+                      </td>
+                      <td class="py-3 align-middle">
+                        <div class="flex flex-wrap gap-2">
+                          <Tag v-for="(tag, index) in parsedKeywords" :key="index" :value="tag" severity="secondary" rounded
+                            @click="navigateToArtworksWithTag(tag)"
+                            class="cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors duration-150 px-3"
+                            role="link" />
+                        </div>
+                      </td>
+                    </tr>
+      
+                    <tr v-if="artworkColors.length > 0" class="border-b border-gray-100 last:border-0">
+                      <td class="py-3 pr-4 font-semibold text-gray-500 align-middle">
+                        Colors
+                      </td>
+                      <td class="py-3 align-middle">
+                        <div class="flex flex-wrap gap-2 items-center">
+                          <div v-for="color in artworkColors" :key="color.value"
+                            class="w-6 h-6 rounded border border-gray-200 cursor-pointer shadow-sm hover:scale-110 transition-transform relative group"
+                            :style="{ backgroundColor: color.hex }" @click="navigateToArtworksWithColor(color.value)">
+                            <span
+                              class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-black rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10">
+                              {{ color.label }}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </AccordionContent>
+            </AccordionPanel>
 
-          <table class="w-full text-left border-collapse">
-            <tbody>
-              <tr class="border-b border-gray-100 last:border-0">
-                <td class="py-3 pr-4 font-semibold text-gray-500 align-middle w-24 md:w-32">
-                  Artist
-                </td>
-                <td class="py-3 align-middle">
-                  <Tag v-if="currentArtwork.artist_username" :value="currentArtwork.artist" severity="info"
-                    @click="navigateToArtist(currentArtwork.artist_username)"
-                    :pt="{ root: { class: 'text-base cursor-pointer hover:brightness-95 transition-all' } }" />
-                  <span v-else class="text-gray-900 font-medium">{{ currentArtwork.artist }}</span>
-                </td>
-              </tr>
-
-              <tr v-if="parsedKeywords.length > 0" class="border-b border-gray-100 last:border-0">
-                <td class="py-3 pr-4 font-semibold text-gray-500 align-middle">
-                  Keywords
-                </td>
-                <td class="py-3 align-middle">
-                  <div class="flex flex-wrap gap-2">
-                    <Tag v-for="(tag, index) in parsedKeywords" :key="index" :value="tag" severity="secondary" rounded
-                      @click="navigateToArtworksWithTag(tag)"
-                      class="cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors duration-150 px-3"
-                      role="link" />
-                  </div>
-                </td>
-              </tr>
-
-              <tr v-if="artworkColors.length > 0" class="border-b border-gray-100 last:border-0">
-                <td class="py-3 pr-4 font-semibold text-gray-500 align-middle">
-                  Colors
-                </td>
-                <td class="py-3 align-middle">
-                  <div class="flex flex-wrap gap-2 items-center">
-                    <div v-for="color in artworkColors" :key="color.value"
-                      class="w-6 h-6 rounded border border-gray-200 cursor-pointer shadow-sm hover:scale-110 transition-transform relative group"
-                      :style="{ backgroundColor: color.hex }" @click="navigateToArtworksWithColor(color.value)">
-                      <span
-                        class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-black rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10">
-                        {{ color.label }}
-                      </span>
-                    </div>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+            <!-- Ίδιο περιεχόμενο με το dialog "Canvas Print Types" του ArtworkCustomizer -->
+            <AccordionPanel value="print-types">
+              <AccordionHeader>Canvas Print Types</AccordionHeader>
+              <AccordionContent>
+                <PrintTypesInfo />
+              </AccordionContent>
+            </AccordionPanel>
+          </Accordion>
         </div>
 
       </div>
@@ -269,72 +283,96 @@
   <!-- ==========================================
      MANUFACTURING SPECIFICATIONS & MATERIAL QUALITY
      ========================================== -->
-  <section class="bg-[#eeebe3] text-[#3b2a1a] py-16 md:py-24">
-    <Container>
-      <div class="max-w-5xl mx-auto text-center px-4">
-        <h2 class="text-lg md:text-2xl tracking-wide">
-          Manufacturing Specifications &amp; Material Quality
-        </h2>
-        <p class="text-3xl md:text-4xl mt-4">Hand Made in Greece. Crafted to Last.</p>
-        <p class="text-[#3b2a1a]/80 mt-4 max-w-2xl mx-auto">
-          Every artwork is handcrafted in our Greek workshop, combining premium materials, specialist craftsmanship and
-          professional production standards.
-        </p>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-0 mt-12 md:divide-x divide-[#3b2a1a]/20">
-          <div class="px-6 flex flex-col items-center">
-            <svg class="w-12 h-12 text-[#3b2a1a]/70" viewBox="0 0 48 48" fill="none" stroke="currentColor"
-              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path
-                d="M24 44V20M24 30l-6-6M24 26l6-6M24 34H15a9 9 0 0 1-2-17.8A11 11 0 0 1 35 16.2 9 9 0 0 1 33 34h-9" />
-            </svg>
-            <h3 class="mt-6 text-sm uppercase">100% Solid Wood Frames</h3>
-            <p class="mt-4 text-sm text-[#3b2a1a]/80 leading-relaxed text-center">
-              FSC-certified Italian solid wood, carefully treated and crafted for lasting quality and stability.
-            </p>
-          </div>
-
-          <div class="px-6 flex flex-col items-center">
-            <svg class="w-12 h-12 text-[#3b2a1a]/70" viewBox="0 0 48 48" fill="none" stroke="currentColor"
-              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M42 6 22 26M38 4l6 6-18 18-6-6z" />
-              <path d="M20 28c-4-1-8 1-9 5-1 5-4 8-7 9 6 1 13 0 16-4 2-3 2-6 0-10z" />
-            </svg>
-            <h3 class="mt-6 text-sm uppercase">Enhanced Artwork Protection</h3>
-            <p class="mt-4 text-sm text-[#3b2a1a]/80 leading-relaxed text-center">
-              Hand-applied protective coating in Oil Print (textured Finish) or Mono Print (for smooth matte Finish),
-              providing a protective surface layer that helps reduce exposure to dust, humidity, UV-related fading, and
-              everyday wear while enhancing colour depth.
-            </p>
-          </div>
-
-          <div class="px-6 flex flex-col items-center">
-            <svg class="w-12 h-12 text-[#3b2a1a]/70" viewBox="0 0 48 48" fill="none" stroke="currentColor"
-              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="31" r="7" />
-              <circle cx="11" cy="31" r="2" />
-              <path d="M11 24 33 8a7 7 0 0 1 9 10L18 38H46" />
-            </svg>
-            <h3 class="mt-6 text-sm uppercase">100% Pure Cotton Canvas</h3>
-            <p class="mt-4 text-sm text-[#3b2a1a]/80 leading-relaxed text-center">
-              Printed on premium 430 gsm, 100% pure Cotton Matte Canvas using CANON LUCIA PRO II pigment inks for
-              exceptional colour accuracy, rich tones, sharp image definition, and long-lasting durability.
-            </p>
-          </div>
+  <section class="bg-[#eeebe3] text-[#3b2a1a]">
+    <div class="grid grid-cols-1 lg:grid-cols-[23%_1fr_23%] lg:min-h-[612px]">
+      <!-- Left: two stacked photos (desktop only) -->
+      <div class="hidden lg:grid grid-rows-2" aria-hidden="true">
+        <div class="relative overflow-hidden">
+          <img src="/images/product_page/product1.webp" alt="" loading="lazy" decoding="async"
+            class="absolute inset-0 w-full h-full object-cover" />
         </div>
-
-        <div class="border-t border-gray-400 md:w-2/3 mx-auto mt-14 pt-6">
-          <p class="text-lg">Trusted for hospitality projects worldwide.</p>
-          <p class="text-gray-500 mt-2">
-            Approved supplier for <span class="text-[#3b2a1a]">Hilton and Marriott</span> hotel brands and Resorts in
-            Greece
-          </p>
-          <p class="text-sm italic text-gray-400 mt-6">
-            *Every artwork is legally licensed, supporting the Artists behind the work.
-          </p>
+        <div class="relative overflow-hidden">
+          <img src="/images/product_page/product2.webp" alt="" loading="lazy" decoding="async"
+            class="absolute inset-0 w-full h-full object-cover" />
         </div>
       </div>
-    </Container>
+
+      <!-- Center: content -->
+      <div class="px-6 sm:px-10 py-14 md:py-16 lg:py-12 flex flex-col justify-center text-center">
+        <div class="max-w-3xl mx-auto w-full">
+          <h2 class="text-lg md:text-xl font-semibold tracking-wide">
+            Manufacturing Specifications &amp; Material Quality
+          </h2>
+          <p class="text-2xl md:text-3xl xl:text-4xl mt-4">Hand Made in Greece. Crafted to Last.</p>
+          <p class="text-[#3b2a1a]/60 mt-4 max-w-xl mx-auto">
+            Every artwork is handcrafted in our Greek workshop, combining premium materials, specialist craftsmanship
+            and professional production standards.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-0 mt-10 md:divide-x divide-[#3b2a1a]/25">
+            <div class="px-4 xl:px-6 flex flex-col items-center">
+              <svg class="w-10 h-10 text-[#3b2a1a]/60" viewBox="0 0 48 48" fill="none" stroke="currentColor"
+                stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path
+                  d="M24 44V20M24 30l-6-6M24 26l6-6M24 34H15a9 9 0 0 1-2-17.8A11 11 0 0 1 35 16.2 9 9 0 0 1 33 34h-9" />
+              </svg>
+              <h3 class="mt-6 md:mt-10 text-xs font-semibold uppercase">100% Solid Wood Frames</h3>
+              <p
+                class="mt-4 text-xs md:text-[11px] leading-snug tracking-wide text-[#3b2a1a]/60 max-w-xs md:text-justify">
+                FSC-certified Italian solid wood, carefully treated and crafted for lasting quality and stability.
+              </p>
+            </div>
+
+            <div class="px-4 xl:px-6 flex flex-col items-center">
+              <svg class="w-10 h-10 text-[#3b2a1a]/60" viewBox="0 0 48 48" fill="none" stroke="currentColor"
+                stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M42 6 22 26M38 4l6 6-18 18-6-6z" />
+                <path d="M20 28c-4-1-8 1-9 5-1 5-4 8-7 9 6 1 13 0 16-4 2-3 2-6 0-10z" />
+              </svg>
+              <h3 class="mt-6 md:mt-10 text-xs font-semibold uppercase">Enhanced Artwork Protection</h3>
+              <p
+                class="mt-4 text-xs md:text-[11px] leading-snug tracking-wide text-[#3b2a1a]/60 max-w-xs md:text-justify">
+                Hand-applied protective coating in Oil Print (textured Finish) or Mono Print (for smooth matte Finish),
+                providing a protective surface layer that helps reduce exposure to dust, humidity, UV-related fading,
+                and everyday wear while enhancing colour depth.
+              </p>
+            </div>
+
+            <div class="px-4 xl:px-6 flex flex-col items-center">
+              <svg class="w-10 h-10 text-[#3b2a1a]/60" viewBox="0 0 48 48" fill="none" stroke="currentColor"
+                stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="31" r="7" />
+                <circle cx="11" cy="31" r="2" />
+                <path d="M11 24 33 8a7 7 0 0 1 9 10L18 38H46" />
+              </svg>
+              <h3 class="mt-6 md:mt-10 text-xs font-semibold uppercase">100% Pure Cotton Canvas</h3>
+              <p
+                class="mt-4 text-xs md:text-[11px] leading-snug tracking-wide text-[#3b2a1a]/60 max-w-xs md:text-justify">
+                Printed on premium 430 gsm, 100% pure Cotton Matte Canvas using CANON LUCIA PRO II pigment inks for
+                exceptional colour accuracy, rich tones, sharp image definition, and long-lasting durability.
+              </p>
+            </div>
+          </div>
+
+          <div class="border-t border-[#3b2a1a]/40 w-full md:w-1/2 mx-auto mt-12 pt-4">
+            <p class="text-base md:text-lg">Trusted for hospitality projects worldwide.</p>
+            <p class="text-sm text-[#3b2a1a]/60 mt-2">
+              Approved supplier for <span class="text-[#3b2a1a]">Hilton and Marriott</span> hotel brands and Resorts
+              in Greece
+            </p>
+            <p class="text-xs italic text-[#3b2a1a]/50 mt-5">
+              *Every artwork is legally licensed, supporting the Artists behind the work.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: tall photo (desktop only) -->
+      <div class="hidden lg:block relative overflow-hidden" aria-hidden="true">
+        <img src="/images/product_page/product.webp" alt="" loading="lazy" decoding="async"
+          class="absolute inset-0 w-full h-full object-cover object-[45%_center]" />
+      </div>
+    </div>
   </section>
 
   <!-- ==========================================
@@ -461,11 +499,11 @@ import axios from 'axios';
 import Button from 'primevue/button';
 import Tag from 'primevue/tag';
 import Divider from 'primevue/divider';
-import Container from '@/components/Container.vue';
 import Dialog from 'primevue/dialog';
 import ProgressSpinner from 'primevue/progressspinner';
 import HeaderLayout from '@/layouts/HeaderLayout.vue';
 import ArtworkCustomizer from '@/components/ArtworkCustomizer.vue';
+import PrintTypesInfo from '@/components/PrintTypesInfo.vue';
 import { slugify } from '@/composables/utils.js';
 
 // Αρχικές εικόνες πλαισίου (μπορεί να χρειαστεί να προσθέσετε κι άλλες)
@@ -1223,9 +1261,9 @@ const addToRecentlyViewed = (item) => {
 
 @media (min-width: 1024px) {
   .artwork-display-area {
-    width: 60%;
+    width: 50%;
     /* Adjust width split as desired */
-    max-width: 700px;
+    /* max-width: 700px; */
     /* Optional: max-width for display area */
     position: sticky;
     /* Make image area sticky on large screens */
@@ -1236,7 +1274,7 @@ const addToRecentlyViewed = (item) => {
   }
 
   .artwork-information {
-    width: 30%;
+    width: 35%;
   }
 }
 
@@ -1712,13 +1750,6 @@ const addToRecentlyViewed = (item) => {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 1rem;
   margin: 1.5rem 0;
-}
-
-.artwork-option {
-  font-size: 1.25rem;
-  color: #666;
-  font-weight: 500;
-  margin-block: 1rem;
 }
 
 .detail-item {

@@ -6,6 +6,7 @@ import Tooltip from 'primevue/tooltip';
 import Button from 'primevue/button';
 import InputNumber from 'primevue/inputnumber';
 import Dialog from 'primevue/dialog';
+import PrintTypesInfo from '@/components/PrintTypesInfo.vue';
 
 const props = defineProps({
     artwork: Object,
@@ -409,27 +410,7 @@ watch([selectedType, selectedCanvas], () => {
 
     <Dialog v-model:visible="showPrintInfo" modal header="Canvas Print Types"
         :style="{ width: '90vw', maxWidth: '500px' }" :dismissableMask="true">
-        <div class="flex flex-col gap-6">
-            <div>
-                <h3 class="font-bold text-lg text-gray-800 mb-2">Monoprint on Canvas</h3>
-                <p class="text-gray-600 leading-relaxed">
-                    Printed on 100% cotton canvas 420gsm with simple protective oil.
-                    It brings the colors to life and protects them from fading over time.
-                </p>
-            </div>
-
-            <div class="border-t pt-6">
-                <h3 class="font-bold text-lg text-gray-800 mb-2">Oil Print on Canvas</h3>
-                <p class="text-gray-600 leading-relaxed">
-                    Printed on 100% cotton canvas 420gsm with protective oil and <span class="font-bold">handmade
-                        three-dimensional texture.</span> <br>
-                    In addition to the monoprint, it makes the painting slightly <span class="font-bold">embossed</span>
-                    and
-                    gives <span class="font-bold">the feeling of painting</span> according to the brushstrokes of the
-                    work.
-                </p>
-            </div>
-        </div>
+        <PrintTypesInfo />
     </Dialog>
 </template>
 

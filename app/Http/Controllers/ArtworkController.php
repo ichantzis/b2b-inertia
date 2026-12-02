@@ -137,7 +137,7 @@ class ArtworkController extends Controller
     }
 
     /**
-     * Interiors + similar artwork IDs from the Pictufy /artwork endpoint.
+     * Interiors + all similar artwork IDs (similar_mode=all) from the Pictufy /artwork endpoint.
      * Memoized per request and cached per artwork for 24h (failed/empty API responses are not cached).
      *
      * Pictufy returns every interior render it has (~175); only the ones whitelisted for the
@@ -151,11 +151,14 @@ class ArtworkController extends Controller
             return $this->pictufyData;
         }
 
-        $cacheKey = "pictufy_artwork_v2_{$artwork->pictufy_id}";
+        // v3: similar_mode switched from 'in-inventory' to 'all'
+        $cacheKey = "pictufy_artwork_v3_{$artwork->pictufy_id}";
         $data = Cache::get($cacheKey);
 
         if ($data === null) {
-            $response = $this->pictufy->getArtworkDetails($artwork->pictufy_id, ['similar_mode' => 'in-inventory']);
+            // 'all' = every similar artwork, not only those in our Pictufy inventory;
+            // localSimilarArtworks() then keeps only the ones we have locally.
+            $response = $this->pictufy->getArtworkDetails($artwork->pictufy_id, ['similar_mode' => 'all']);
             $item = $response['items'][0] ?? null;
             $apiInteriors = $item['urls']['interiors'] ?? [];
             $geometry = $mockups->geometryFor($artwork);

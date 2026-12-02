@@ -80,10 +80,19 @@
                         <div class="flex items-center justify-between border-b pb-3 border-gray-100">
                             <div>
                                 <div class="font-medium text-gray-800">Sync Recent Artworks</div>
-                                <div class="text-xs text-gray-500">Fetches latest 200 items</div>
+                                <div class="text-xs text-gray-500">Fetches latest 200 items &amp; syncs lists</div>
                             </div>
                             <Button label="Run Sync" icon="pi pi-refresh" size="small"
                                 :loading="processingCommand === 'sync_recent'" @click="runCommand('sync_recent')" />
+                        </div>
+
+                        <div class="flex items-center justify-between border-b pb-3 border-gray-100">
+                            <div>
+                                <div class="font-medium text-gray-800">Sync Lists</div>
+                                <div class="text-xs text-gray-500">Updates lists from Pictufy, removes deleted ones</div>
+                            </div>
+                            <Button label="Sync Lists" icon="pi pi-list" severity="secondary" size="small"
+                                :loading="processingCommand === 'sync_lists'" @click="runCommand('sync_lists')" />
                         </div>
 
                         <div class="flex items-center justify-between border-b pb-3 border-gray-100">

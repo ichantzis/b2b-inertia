@@ -265,24 +265,21 @@ onMounted(() => {
     <!-- Trust Icons Section -->
     <section class="trust-icons-section py-12 bg-white border-y border-gray-200">
         <div class="max-w-7xl mx-auto px-4 text-center">
-            <h2 class="text-xl mb-10 text-gray-700 font-medium italic">
-                Pinakothiki – Paintings on canvas or poster | Discover Unique Art for Your Space!
-            </h2>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
                 <div class="icon-box">
-                    <img src="/images/trust_icons/pinakothiki_Secure%20Payments.webp" alt="Secure Payments" loading="lazy" />
+                    <img src="/images/trust_icons/pinakothiki_Secure%20Payments.webp?v=2" alt="Secure Payments" loading="lazy" />
                     <p class="font-semibold uppercase text-sm">Secure Payments</p>
                 </div>
                 <div class="icon-box">
-                    <img src="/images/trust_icons/pinakothiki_Unique%20Handcrafted%20Artwork.webp" alt="Unique Handcrafted Artwork" loading="lazy" />
+                    <img src="/images/trust_icons/pinakothiki_Unique%20Handcrafted%20Artwork.webp?v=2" alt="Unique Handcrafted Artwork" loading="lazy" />
                     <p class="font-semibold uppercase text-sm">Unique Handcrafted Artwork</p>
                 </div>
                 <div class="icon-box">
-                    <img src="/images/trust_icons/pinakothiki_Made%20in%20Greece.webp" alt="Made in Greece" loading="lazy" />
+                    <img src="/images/trust_icons/pinakothiki_Made%20in%20Greece.webp?v=2" alt="Made in Greece" loading="lazy" />
                     <p class="font-semibold uppercase text-sm">Made in Greece</p>
                 </div>
                 <div class="icon-box">
-                    <img src="/images/trust_icons/pinakothiki_Free%20Shipping.webp" alt="Free Shipping" loading="lazy" />
+                    <img src="/images/trust_icons/pinakothiki_Free%20Shipping.webp?v=2" alt="Free Shipping" loading="lazy" />
                     <p class="font-semibold uppercase text-sm">Free Shipping</p>
                 </div>
             </div>
@@ -304,14 +301,14 @@ onMounted(() => {
                 </div>
             </div>
             <!-- Εικόνα -->
-            <div class="w-full h-[300px] md:h-[400px]">
+            <div class="w-full h-[300px] md:h-[500px]">
                 <img :src="editorSettings.image" class="w-full h-full object-cover" />
             </div>
         </div>
     </section>
 
     <!-- Curated Lists Section -->
-    <section class="py-16 px-4 md:px-8 bg-white border-t border-gray-100">
+    <section class="py-32 px-4 md:px-8 bg-white border-t border-gray-100">
         <div class="max-w-7xl mx-auto">
             <h2 class="text-3xl md:text-4xl mb-12 text-center tracking-widest uppercase text-gray-900">
                 Curated by Art Collectors
@@ -525,7 +522,7 @@ onMounted(() => {
 .trust-icons-section {
     /* background-color: #f9fafb; */
     /* Light gray bg */
-    padding: 4rem 2rem;
+    padding: 6rem 2rem;
     border-top: 1px solid #e5e7eb;
     border-bottom: 1px solid #e5e7eb;
 }

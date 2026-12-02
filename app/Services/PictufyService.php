@@ -182,7 +182,8 @@ class PictufyService
     }
 
     /**
-     * @param  array  $params  Extra API params, e.g. ['similar_mode' => 'in-inventory'] to get similar_artworks
+     * @param  array  $params  Extra API params, e.g. ['similar_mode' => 'all'] to get similar_artworks
+     *                         (all | in-inventory | not-in-inventory)
      */
     public function getArtworkDetails($artworkId, array $params = [])
     {

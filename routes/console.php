@@ -22,9 +22,11 @@ Schedule::command('pictufy:update-ranks --type=recommended --limit=5000')->weekl
 Schedule::command('pictufy:update-ranks --type=best_selling --limit=2000')->weeklyOn(0, '04:15');
 Schedule::command('pictufy:update-ranks --type=trending --limit=2000')->weeklyOn(0, '04:30');
 
-// 3. Weekly: Prune Expired Artworks
-// Τρέχει κάθε Κυριακή στις 05:00 π.μ. (αφού τελειώσουν τα ranks)
-Schedule::command('pictufy:prune-expired')->weeklyOn(0, '05:00');
+// 3. Daily: Prune Expired Artworks
+// Τρέχει κάθε μέρα στις 05:00 π.μ. (μετά το daily sync των 03:00)
+Schedule::command('pictufy:prune-expired')
+    ->dailyAt('05:00')
+    ->withoutOverlapping();
 
 // 4. Weekly: delete old room-mockup composites (regenerated on demand when viewed again)
 Schedule::command('mockups:prune')->weeklyOn(0, '05:30');

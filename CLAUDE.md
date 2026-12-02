@@ -34,7 +34,7 @@ php artisan pictufy:prune-expired
 php artisan pictufy:refresh-cache
 ```
 
-Admins can also trigger commands from the UI via `dashboard.settings.command` (`Admin\SettingsController::runCommand`).
+Admins can also trigger commands from the UI via `dashboard.settings.command` (`Admin\SettingsController::runCommand`). These buttons use `Artisan::queue` (database queue), so they do nothing unless a queue worker is running (`composer dev` starts one; `php artisan serve` alone does not). Exception: "Sync Lists" runs `pictufy:sync-all --lists-only` synchronously (add/update/delete lists) and only queues the slow `--update-lists` contents sync.
 
 ## Architecture
 

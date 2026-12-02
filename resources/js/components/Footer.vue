@@ -11,7 +11,7 @@
                 <div class="flex flex-col items-center justify-center text-center max-w-2xl mx-auto">
                     
                     <h3 class="text-lg md:text-xl font-medium mb-6">
-                        Join our community and receive 10% off your first order.
+                        Join our community and receive our newsletter.
                     </h3>
                     
                     <!-- Φόρμα: Σε κινητά το ένα κάτω από το άλλο, σε desktop δίπλα-δίπλα -->

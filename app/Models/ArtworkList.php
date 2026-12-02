@@ -23,7 +23,24 @@ class ArtworkList extends Model
     ];
 
     // Κάνουμε append τα νέα attributes για να είναι διαθέσιμα στο JSON (Vue)
-    protected $appends = ['resolved_cover', 'resolved_description', 'resolved_banner']; 
+    protected $appends = ['resolved_cover', 'resolved_description', 'resolved_banner'];
+
+    /**
+     * Όταν διαγράφεται μια λίστα (π.χ. επειδή σβήστηκε στο Pictufy),
+     * καθαρίζουμε τα custom αρχεία και τις συσχετίσεις με έργα.
+     */
+    protected static function booted()
+    {
+        static::deleting(function (ArtworkList $list) {
+            foreach (['custom_cover_path', 'custom_banner_path'] as $field) {
+                if ($list->{$field}) {
+                    Storage::disk('public')->delete($list->{$field});
+                }
+            }
+
+            $list->artworks()->detach();
+        });
+    }
 
     /**
      * Επιστρέφει το custom banner (αν υπάρχει).

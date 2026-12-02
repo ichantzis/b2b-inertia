@@ -10,7 +10,9 @@ use App\Models\Collection;
 use App\Models\ArtworkList;
 use App\Models\Artwork;
 use App\Models\CollectionCategory;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class SyncPictufyData extends Command
@@ -22,6 +24,7 @@ class SyncPictufyData extends Command
      * --recent             : Sync only recommended/recent (controlled by logic)
      * --start-page=1       : Start syncing from a specific page (useful for resuming)
      * --limit=             : Stop after syncing N items (optional)
+     * --lists-only         : Only add/update/delete lists (fast, no artwork contents). Used by the dashboard "Sync Lists" button.
      */
     protected $signature = 'pictufy:sync-all 
                             {--fresh} 
@@ -34,6 +37,7 @@ class SyncPictufyData extends Command
                             {--update-categories}
                             {--update-collections}
                             {--update-lists}
+                            {--lists-only}
                             {--prune-low-grade}';
 
     protected $description = 'Syncs all data from Pictufy API. Handles large datasets with memory optimization.';
@@ -50,6 +54,11 @@ class SyncPictufyData extends Command
 
     public function handle()
     {
+        // Γρήγορη ενημέρωση μόνο των λιστών (χωρίς περιεχόμενα) — καλείται συγχρονικά από το dashboard
+        if ($this->option('lists-only')) {
+            return $this->syncLists() ? self::SUCCESS : self::FAILURE;
+        }
+
         // 1. MEMORY OPTIMIZATION FOR LARGE DATASETS
         ini_set('memory_limit', '1024M');
         DB::disableQueryLog(); // Critical for 300k inserts
@@ -211,15 +220,52 @@ class SyncPictufyData extends Command
         $this->newLine();
     }
 
-    private function syncLists()
+    /**
+     * @return bool false αν το API απέτυχε ή δεν επέστρεψε λίστες (δεν έγινε διαγραφή)
+     */
+    private function syncLists(): bool
     {
         $this->info('Syncing Lists...');
-        $response = $this->pictufy->getLists();
-        $items = $response['items'] ?? [];
 
-        foreach ($items as $item) {
+        // 1. Φέρνουμε ΟΛΕΣ τις λίστες από το API, σελίδα-σελίδα.
+        // Σταματάμε όταν μια σελίδα έρθει άδεια ή δεν φέρει νέα IDs
+        // (προστασία αν το endpoint αγνοεί το paging). Δεν σταματάμε όταν
+        // μια σελίδα έχει < per_page, γιατί το API μπορεί να κόβει το per_page.
+        $items = [];
+        $fetchFailed = false;
+        $maxPages = 50;
+
+        for ($page = 1; $page <= $maxPages; $page++) {
+            $response = $this->pictufy->getLists(['page' => $page, 'per_page' => 100]);
+
+            if ($this->responseFailed($response)) {
+                $fetchFailed = true;
+                break;
+            }
+
+            $pageItems = $response['items'] ?? [];
+            $newIds = 0;
+
+            foreach ($pageItems as $item) {
+                if (empty($item['list_id'])) {
+                    continue;
+                }
+                $id = (string) $item['list_id'];
+                if (!isset($items[$id])) {
+                    $items[$id] = $item;
+                    $newIds++;
+                }
+            }
+
+            if ($newIds === 0) {
+                break;
+            }
+        }
+
+        // 2. Δημιουργία / ενημέρωση
+        foreach ($items as $id => $item) {
             ArtworkList::updateOrCreate(
-                ['pictufy_id' => (string) $item['list_id']],
+                ['pictufy_id' => $id],
                 [
                     'name' => html_entity_decode($item['name']),
                     'slug' => $item['slug'] ?? Str::slug($item['name']),
@@ -229,7 +275,42 @@ class SyncPictufyData extends Command
                 ]
             );
         }
-        $this->info('Lists synced.');
+
+        // 3. Διαγραφή λιστών που δεν υπάρχουν πλέον στο Pictufy.
+        // Ποτέ αν το API απέτυχε ή δεν επέστρεψε τίποτα, για να μη σβηστούν όλες οι λίστες.
+        $ok = !$fetchFailed && !empty($items);
+
+        if (!$ok) {
+            $reason = $fetchFailed ? 'the API request failed' : 'the API returned no lists';
+            $this->warn("Skipping removal of deleted lists because {$reason}.");
+            Log::warning("pictufy:sync-all skipped list pruning because {$reason}.");
+        } else {
+            $removed = ArtworkList::whereNotIn('pictufy_id', array_map('strval', array_keys($items)))->get();
+
+            // Model delete() (όχι query delete) ώστε να τρέξει το deleting event (καθαρισμός αρχείων/pivot)
+            $removed->each->delete();
+
+            if ($removed->isNotEmpty()) {
+                $this->info("Removed {$removed->count()} list(s): " . $removed->pluck('name')->implode(', '));
+            }
+        }
+
+        // Ανανέωση της cache του μενού ώστε οι αλλαγές να φανούν αμέσως
+        Cache::forget('global_menu_data');
+
+        $this->info('Lists synced (' . count($items) . ' from API).');
+
+        return $ok;
+    }
+
+    /**
+     * Το PictufyService::request() επιστρέφει status.code = HTTP status όταν το request αποτύχει.
+     */
+    private function responseFailed($response): bool
+    {
+        $code = $response['status']['code'] ?? null;
+
+        return !is_array($response) || (is_numeric($code) && (int) $code >= 400);
     }
 
     private function syncCollections()
@@ -408,6 +489,7 @@ class SyncPictufyData extends Command
         foreach ($lists as $list) {
             $page = 1;
             $syncedLocalIds = []; // Πίνακας για να κρατήσουμε ΟΛΑ τα local IDs αυτής της λίστας
+            $fetchFailed = false;
 
             do {
                 $response = $this->pictufy->getArtworks([
@@ -415,6 +497,13 @@ class SyncPictufyData extends Command
                     'page' => $page,
                     'per_page' => 100
                 ]);
+
+                // Αν το request απέτυχε, δεν κάνουμε sync για να μην αδειάσει η λίστα λόγω προσωρινού σφάλματος
+                if ($this->responseFailed($response)) {
+                    $fetchFailed = true;
+                    break;
+                }
+
                 $items = $response['items'] ?? [];
                 if (empty($items)) break;
 
@@ -429,7 +518,14 @@ class SyncPictufyData extends Command
                 $page++;
             } while (count($items) >= 100);
 
-            // Το sync() (αντί για syncWithoutDetaching) εγγυάται ότι η τοπική λίστα 
+            if ($fetchFailed) {
+                $this->newLine();
+                $this->warn("Skipping contents of list '{$list->name}' because the API request failed.");
+                $bar->advance();
+                continue;
+            }
+
+            // Το sync() (αντί για syncWithoutDetaching) εγγυάται ότι η τοπική λίστα
             // θα έχει ΑΚΡΙΒΩΣ τα ίδια στοιχεία με το API. Όσα αφαιρέθηκαν στο API, διαγράφονται και εδώ.
             $list->artworks()->sync($syncedLocalIds);
 
