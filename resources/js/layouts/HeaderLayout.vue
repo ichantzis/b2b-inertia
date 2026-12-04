@@ -59,6 +59,12 @@ const closeSearch = () => {
     // Προαιρετικά, μπορείς να καθαρίζεις το πεδίο: searchQuery.value = '';
 };
 
+// Το ✕: σε μικρές οθόνες κλείνει το πεδίο, σε lg+ ≥1024px (πάντα ανοιχτό) καθαρίζει το κείμενο
+const clearOrCloseSearch = () => {
+    searchQuery.value = '';
+    closeSearch();
+};
+
 // Η συνάρτηση που εκτελεί την αναζήτηση σωστά μέσω Inertia
 const submitSearch = () => {
     if (!searchQuery.value.trim()) return;
@@ -440,24 +446,27 @@ onUnmounted(() => {
                         <!-- Right Side - User Menu -->
                         <template #end>
                             <div class="flex items-center gap-3">
-                                <div class="relative hidden sm:flex items-center justify-end h-10 w-auto md:w-64">
+                                <div class="relative hidden sm:flex items-center justify-end h-10 w-auto lg:w-64">
                                     <button v-if="!isSearchExpanded" @click="toggleSearch"
-                                        class="absolute right-0 flex items-center gap-2 text-sm tracking-wider font-medium hover:text-gray-500 transition-colors cursor-pointer bg-transparent border-none p-0 focus:outline-none">
+                                        class="absolute right-0 flex lg:hidden items-center gap-2 text-sm tracking-wider font-medium hover:text-gray-500 transition-colors cursor-pointer bg-transparent border-none p-0 focus:outline-none">
                                         <span class="hidden md:inline">Search</span>
                                         <i class="pi pi-search"></i>
                                     </button>
 
-                                    <!-- ΑΛΛΑΓΗ 2: Προσθήκη z-20 και δυναμικού πλάτους (w-[75vw] sm:w-[300px] md:w-full) -->
-                                    <form v-show="isSearchExpanded" @submit.prevent="submitSearch"
-                                        class="absolute right-0 z-20 flex items-center w-[75vw] sm:w-[300px] md:w-full transform origin-right transition-all duration-300">
-                                        <div class="relative w-full flex items-center border-b border-gray-300 bg-white shadow-sm md:shadow-none">
+                                    <!-- ΑΛΛΑΓΗ 2: Προσθήκη z-20 και δυναμικού πλάτους (w-[75vw] sm:w-[300px] lg:w-full) -->
+                                    <!-- Σε lg+ (≥1024px) οθόνες το πεδίο είναι πάντα ανοιχτό· σε μικρότερες ανοίγει με κλικ -->
+                                    <form @submit.prevent="submitSearch"
+                                        :class="isSearchExpanded ? 'flex' : 'hidden lg:flex'"
+                                        class="absolute right-0 z-20 items-center w-[75vw] sm:w-[300px] lg:w-full transform origin-right transition-all duration-300">
+                                        <div class="relative w-full flex items-center border-b border-gray-300 bg-white shadow-sm lg:shadow-none">
                                             <!-- ΑΛΛΑΓΗ 3: Τοποθέτηση των εικονιδίων με left-2 και right-2 για να μην ακουμπούν στα άκρα -->
                                             <i class="pi pi-search text-gray-400 absolute left-2"></i>
                                             <input ref="searchInput" v-model="searchQuery" type="text"
                                                 placeholder="Search artworks..."
                                                 class="w-full py-2 pl-8 pr-8 border-none focus:ring-0 text-sm outline-none bg-white"
                                                 @blur="closeSearch" />
-                                            <button type="button" @mousedown.prevent="closeSearch"
+                                            <button type="button" @mousedown.prevent="clearOrCloseSearch"
+                                                :class="{ 'lg:hidden': !searchQuery }"
                                                 class="absolute right-2 hover:text-gray-500 cursor-pointer bg-transparent border-none p-1">
                                                 <i class="pi pi-times"></i>
                                             </button>
