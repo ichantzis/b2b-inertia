@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\ArtworkList;
 use App\Models\Category;
+use App\Services\ShopBranding;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
@@ -47,6 +48,9 @@ class HandleInertiaRequests extends Middleware
                 'isPlatformAdmin' => (bool) $request->user()?->isPlatformAdmin(),
             ],
             
+            // The current shop's name, logo, colours, contact/social links (App\Services\ShopBranding).
+            'shop' => fn () => app(ShopBranding::class)->current(),
+
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

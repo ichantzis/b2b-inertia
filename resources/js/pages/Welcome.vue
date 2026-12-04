@@ -6,6 +6,7 @@ import Button from 'primevue/button';
 import DataView from 'primevue/dataview';
 import Divider from 'primevue/divider';
 import { slugify } from '@/composables/utils.js';
+import { useShop } from '@/composables/useShop';
 
 defineOptions({ layout: HeaderLayout })
 
@@ -46,6 +47,7 @@ const features = [
 ];
 
 const page = usePage();
+const { shop, socialLinks } = useShop();
 
 const carouselResponsiveOptions = ref([
     {
@@ -106,18 +108,16 @@ const editorSettings = computed(() => page.props.editorSettings || {
     image: null
 });
 
-// JSON-LD για το Brand/E-shop
-const organizationSchema = {
+// JSON-LD για το Brand/E-shop (from the shop's branding)
+const metaTitle = computed(() => `Premium Art Prints & Custom Framing | ${shop.value.name}`);
+const organizationSchema = computed(() => ({
     "@context": "https://schema.org",
     "@type": "Organization",
-    "name": "Pinakothiki",
-    "url": "https://artcollector.gr/.gr/", // Άλλαξε το με το domain σου
-    "logo": "https://artcollector.gr/.gr/build/assets/PInakothiki-Logo-Header-CDixsy5W.png",
-    "sameAs": [
-        "https://www.facebook.com/pinakothiki.FineArtPrints",
-        "https://www.instagram.com/pinakothiki/"
-    ]
-};
+    "name": shop.value.name,
+    "url": route('welcome'),
+    ...(shop.value.logo ? { "logo": shop.value.logo } : {}),
+    "sameAs": socialLinks.value.map(link => link.url),
+}));
 
 // --- RECENTLY VIEWED STATE ---
 const recentlyViewed = ref([]);
@@ -139,16 +139,15 @@ onMounted(() => {
 
 <template>
     <InertiaHead>
-        <title>Premium Art Prints & Custom Framing | Pinakothiki</title>
+        <title>{{ metaTitle }}</title>
         <meta name="description"
             content="Discover curated art prints and posters from independent artists worldwide. Transform your space with high-quality framed art." />
 
         <meta property="og:type" content="website" />
-        <meta property="og:title" content="Premium Art Prints & Custom Framing | Pinakothiki" />
+        <meta property="og:title" :content="metaTitle" />
         <meta property="og:description"
             content="Discover curated art prints and posters from independent artists worldwide. Transform your space with high-quality framed art." />
-        <meta property="og:image"
-            content="https://artcollector.gr//build/assets/PInakothiki-Logo-Header-CDixsy5W.png" />
+        <meta v-if="shop.logo" property="og:image" :content="shop.logo" />
         <component is="script" type="application/ld+json">
             {{ JSON.stringify(organizationSchema) }}
         </component>
@@ -296,7 +295,7 @@ onMounted(() => {
                     </h2>
                     <p class="text-gray-600 mb-8 leading-relaxed">{{ editorSettings.description }}</p>
                     <Link :href="editorSettings.button_link">
-                        <Button :label="editorSettings.button_text" class="!bg-black !text-white !rounded-none !px-8" />
+                        <Button :label="editorSettings.button_text" class="!bg-[var(--brand-accent,#000)] !text-[var(--brand-accent-contrast,#fff)] !border-[var(--brand-accent,#000)] !rounded-none !px-8" />
                     </Link>
                 </div>
             </div>

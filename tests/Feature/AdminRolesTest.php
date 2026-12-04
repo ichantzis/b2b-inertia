@@ -72,6 +72,7 @@ class AdminRolesTest extends TestCase
         foreach ([
             '/dashboard', '/dashboard/orders', '/dashboard/users', '/dashboard/coupons', '/dashboard/newsletter',
             '/dashboard/settings/general', '/dashboard/settings/homepage', '/dashboard/settings/pricing', '/dashboard/settings/payments',
+            '/dashboard/settings/branding', '/dashboard/settings/pages',
         ] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
         }

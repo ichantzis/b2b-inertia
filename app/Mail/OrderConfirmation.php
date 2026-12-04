@@ -3,7 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Order;
-use App\Services\SettingsService;
+use App\Services\ShopBranding;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -46,9 +46,8 @@ class OrderConfirmation extends Mailable
      */
     public function content(): Content
     {
-        // 1. Fetch the setting (using the app helper to resolve the service)
-        $settings = app(\App\Services\SettingsService::class);
-        $supportEmail = $settings->get('admin_notification_email', config('mail.from.address'));
+        // The shop's contact email (falls back to the admin notification email)
+        $supportEmail = app(ShopBranding::class)->supportEmail();
 
         return new Content(
             view: 'emails.orders.confirmation',

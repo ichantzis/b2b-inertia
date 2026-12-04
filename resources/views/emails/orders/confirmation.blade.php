@@ -129,7 +129,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <img src="{{ asset('images/Pinakothiki-Logo-Header.png') }}" alt="Pinakothiki" class="logo">
+            @include('emails.partials.logo')
             <h1>Thank you for your order!</h1>
             @if($order->isStripe() && $order->isPaid())
                 <p style="color: #16a34a; font-weight: bold;">

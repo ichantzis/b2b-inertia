@@ -44,7 +44,7 @@
                             type="submit"
                             label="Sign up"
                             :loading="form.processing"
-                            class="!bg-[#171717] !text-white border-none hover:!bg-black font-medium px-8 py-3 !rounded-full shrink-0"
+                            class="!bg-[var(--brand-accent,#171717)] !text-[var(--brand-accent-contrast,#fff)] border-none hover:!bg-[var(--brand-accent-hover,#000)] font-medium px-8 py-3 !rounded-full shrink-0"
                         />
                     </form>
                     <small v-if="form.errors.email" class="text-red-600 -mt-2 mb-2">
@@ -70,20 +70,24 @@
                 <Container>
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12">
                         <div>
-                            <h4 class="text-white font-medium text-lg mb-6 tracking-wide">PINAKOTHIKI</h4>
-                            
-                            <div class="mb-6 text-gray-400 leading-relaxed">
-                                || artcollector.gr - Gallery || <br>
-                                Paintings on canvas or poster <br>
-                                Discover Unique Art for your space! <br>
-                                Handmade • Free Shipping • Made in Greece
-                            </div>
+                            <h4 class="text-white font-medium text-lg mb-6 tracking-wide uppercase">{{ shop.name }}</h4>
+
+                            <div v-if="shop.tagline" class="mb-6 text-gray-400 leading-relaxed whitespace-pre-line">{{ shop.tagline }}</div>
 
                             <ul class="space-y-4">
-                                <li class="flex items-center gap-3 group">
+                                <li v-if="shop.contact?.email" class="flex items-center gap-3 group">
                                     <i class="pi pi-envelope text-gray-500 group-hover:text-white transition-colors"></i>
-                                    <a href="mailto:info@pinakothiki.com"
-                                        class="hover:text-white transition-colors no-underline">info@pinakothiki.com</a>
+                                    <a :href="`mailto:${shop.contact.email}`"
+                                        class="hover:text-white transition-colors no-underline">{{ shop.contact.email }}</a>
+                                </li>
+                                <li v-if="shop.contact?.phone" class="flex items-center gap-3 group">
+                                    <i class="pi pi-phone text-gray-500 group-hover:text-white transition-colors"></i>
+                                    <a :href="`tel:${shop.contact.phone.replace(/[^\d+]/g, '')}`"
+                                        class="hover:text-white transition-colors no-underline">{{ shop.contact.phone }}</a>
+                                </li>
+                                <li v-if="shop.contact?.address" class="flex items-start gap-3 group">
+                                    <i class="pi pi-map-marker text-gray-500 group-hover:text-white transition-colors mt-0.5"></i>
+                                    <span>{{ shop.contact.address }}</span>
                                 </li>
                             </ul>
                         </div>
@@ -110,7 +114,7 @@
                                     </Link>
                                 </li>
                                 <li>
-                                    <Link href="#"
+                                    <Link :href="route('about')"
                                         class="hover:text-white transition-colors duration-200 no-underline block w-fit">
                                     About Us
                                     </Link>
@@ -156,21 +160,16 @@
                         </div>
 
                         <div>
-                            <h4 class="text-white font-medium text-lg mb-6 tracking-wide">Follow Us</h4>
-                            <div class="flex gap-4 mb-8">
-                                <a href="#"
-                                    class="w-10 h-10 flex items-center justify-center bg-[#252525] rounded-full hover:bg-white hover:text-black transition-all duration-300 no-underline group">
-                                    <i class="pi pi-facebook text-lg"></i>
-                                </a>
-                                <a href="#"
-                                    class="w-10 h-10 flex items-center justify-center bg-[#252525] rounded-full hover:bg-white hover:text-black transition-all duration-300 no-underline group">
-                                    <i class="pi pi-instagram text-lg"></i>
-                                </a>
-                                <a href="#"
-                                    class="w-10 h-10 flex items-center justify-center bg-[#252525] rounded-full hover:bg-white hover:text-black transition-all duration-300 no-underline group">
-                                    <i class="pi pi-pinterest text-lg"></i>
-                                </a>
-                            </div>
+                            <template v-if="socialLinks.length">
+                                <h4 class="text-white font-medium text-lg mb-6 tracking-wide">Follow Us</h4>
+                                <div class="flex gap-4 mb-8">
+                                    <a v-for="link in socialLinks" :key="link.network" :href="link.url"
+                                        :aria-label="link.label" target="_blank" rel="noopener nofollow"
+                                        class="w-10 h-10 flex items-center justify-center bg-[#252525] rounded-full hover:bg-white hover:text-black transition-all duration-300 no-underline group">
+                                        <i :class="['pi', link.icon, 'text-lg']"></i>
+                                    </a>
+                                </div>
+                            </template>
 
                             <h4 class="text-white font-medium text-lg mb-4 tracking-wide">Secure Payments</h4>
                             <div class="flex gap-3 opacity-60 grayscale hover:grayscale-0 transition-all duration-300">
@@ -187,7 +186,7 @@
             <div class="bg-black py-6 border-t border-gray-900">
                 <Container>
                     <div class="flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-gray-400">
-                        <p class="font-light">&copy; {{ new Date().getFullYear() }} Pinakothiki. All rights reserved.</p>
+                        <p class="font-light">&copy; {{ new Date().getFullYear() }} {{ shop.name }}. All rights reserved.</p>
                         <div class="flex gap-4">
                             <span class="hover:text-gray-400 cursor-pointer transition-colors"><a class="text-grey-400 hover:text-gray-200"
                                     href="https://www.oneplusdesign.com/">Designed & Developed by OnePlus Design.</a></span>
@@ -204,6 +203,9 @@ import { Link, useForm } from '@inertiajs/vue3';
 import Container from '@/components/Container.vue';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
+import { useShop } from '@/composables/useShop';
+
+const { shop, socialLinks } = useShop();
 
 const form = useForm({
     email: '',

@@ -3,7 +3,7 @@
 namespace App\Mail;
 
 use App\Models\NewsletterSubscriber;
-use App\Services\SettingsService;
+use App\Services\ShopBranding;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -28,13 +28,11 @@ class NewsletterWelcome extends Mailable
 
     public function content(): Content
     {
-        $settings = app(SettingsService::class);
-
         return new Content(
             view: 'emails.newsletter.welcome',
             with: [
                 'unsubscribeUrl' => $this->subscriber->unsubscribeUrl(),
-                'supportEmail' => $settings->get('admin_notification_email', config('mail.from.address')),
+                'supportEmail' => app(ShopBranding::class)->supportEmail(),
             ],
         );
     }

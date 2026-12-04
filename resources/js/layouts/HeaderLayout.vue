@@ -6,8 +6,10 @@ import LinksPanelMenu from '@/components/primevue/LinksPanelMenu.vue';
 import Popover from 'primevue/popover';
 import { useToast } from 'primevue/usetoast';
 import Footer from '@/components/Footer.vue';
+import { useShop } from '@/composables/useShop';
 
 const page = usePage();
+const { shop, socialLinks } = useShop();
 
 const toast = useToast();
 
@@ -382,30 +384,22 @@ onUnmounted(() => {
                         class="bg-[#eeeada] text-black text-[11px] min-h-8 py-1.5 px-4 md:px-8 grid grid-cols-2 md:grid-cols-3 items-center gap-3 z-50 relative">
 
                         <div class="flex items-center gap-4">
-                            <a href="https://www.facebook.com/pinakothiki.FineArtPrints"
-                                class="leading-none hover:text-gray-600 transition-colors" aria-label="Facebook"
+                            <a v-for="link in socialLinks" :key="link.network" :href="link.url"
+                                class="leading-none hover:text-gray-600 transition-colors" :aria-label="link.label"
                                 target="_blank" rel="noopener nofollow">
-                                <i class="pi pi-facebook text-sm"></i>
-                            </a>
-                            <a href="https://www.instagram.com/pinakothiki/"
-                                class="leading-none hover:text-gray-600 transition-colors" aria-label="Instagram"
-                                target="_blank" rel="noopener nofollow">
-                                <i class="pi pi-instagram text-sm"></i>
-                            </a>
-                            <a href="#" class="leading-none hover:text-gray-600 transition-colors"
-                                aria-label="LinkedIn">
-                                <i class="pi pi-linkedin text-sm"></i>
+                                <i :class="['pi', link.icon, 'text-sm']"></i>
                             </a>
                         </div>
 
                         <div class="text-center text-[10px] leading-none tracking-normal hidden md:block">
-                            Premium Art on Canvas - Custom Made by hand with Love
+                            {{ shop.topbar_text }}
                         </div>
 
                         <div class="flex items-center justify-end gap-4 whitespace-nowrap">
                             <Link :href="route('about')" class="hover:text-gray-600 transition-colors">About Us
                             </Link>
-                            <Link :href="route('collaborate')" class="hover:text-gray-600 transition-colors">Partners
+                            <Link v-if="shop.pages?.collaborate" :href="route('collaborate')"
+                                class="hover:text-gray-600 transition-colors">Partners
                             </Link>
                             <Link :href="route('contact.index')" class="hover:text-gray-600 transition-colors">Contact
                             </Link>
@@ -438,8 +432,10 @@ onUnmounted(() => {
                             </div>
                             <Link :href="route('welcome')"
                                 class="brand-link absolute z-10 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-xl font-normal leading-none text-black no-underline md:text-2xl"
-                                aria-label="ART Collector home">
-                                ART Collector
+                                :aria-label="`${shop.name} home`">
+                                <img v-if="shop.header_logo" :src="shop.logo" :alt="shop.name"
+                                    class="block h-8 w-auto max-w-[45vw] object-contain md:h-10" />
+                                <template v-else>{{ shop.header_text }}</template>
                             </Link>
                         </template>
 

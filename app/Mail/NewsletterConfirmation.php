@@ -3,7 +3,7 @@
 namespace App\Mail;
 
 use App\Models\NewsletterSubscriber;
-use App\Services\SettingsService;
+use App\Services\ShopBranding;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -28,14 +28,12 @@ class NewsletterConfirmation extends Mailable
 
     public function content(): Content
     {
-        $settings = app(SettingsService::class);
-
         return new Content(
             view: 'emails.newsletter.confirm',
             with: [
                 'confirmUrl' => $this->subscriber->confirmUrl(),
                 'validDays' => NewsletterSubscriber::CONFIRMATION_TTL_DAYS,
-                'supportEmail' => $settings->get('admin_notification_email', config('mail.from.address')),
+                'supportEmail' => app(ShopBranding::class)->supportEmail(),
             ],
         );
     }

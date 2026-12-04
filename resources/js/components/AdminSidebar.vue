@@ -55,6 +55,18 @@ const baseMenuItems = [
                 route: route('dashboard.settings.general'),
             },
             {
+                label: 'Branding',
+                icon: 'pi pi-fw pi-palette',
+                routeName: 'dashboard.settings.branding',
+                route: route('dashboard.settings.branding'),
+            },
+            {
+                label: 'Pages',
+                icon: 'pi pi-fw pi-file-edit',
+                routeName: 'dashboard.settings.pages',
+                route: route('dashboard.settings.pages'),
+            },
+            {
                 label: 'Homepage Design',
                 icon: 'pi pi-fw pi-image',
                 routeName: 'dashboard.settings.homepage',
@@ -156,7 +168,7 @@ const handleNavigation = () => {
             </template>
         </PanelMenu>
         <div class="mt-auto text-center p-2 text-xs sm:text-sm text-surface-500 dark:text-surface-400">
-            <p>&copy; {{ new Date().getFullYear() }} Pinakothiki</p>
+            <p>&copy; {{ new Date().getFullYear() }} {{ page.props.shop?.name }}</p>
         </div>
     </div>
 </template>

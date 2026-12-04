@@ -10,6 +10,8 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\PageController;
+use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\StripeWebhookController;
 // --- NEW CONTROLLERS ---
 use App\Http\Controllers\ArtworkController;
@@ -84,29 +86,13 @@ Route::get('/newsletter/confirm/{subscriber}', [NewsletterController::class, 'co
 Route::get('/newsletter/unsubscribe/{subscriber}', [NewsletterController::class, 'unsubscribeForm'])->name('newsletter.unsubscribe');
 Route::post('/newsletter/unsubscribe/{subscriber}', [NewsletterController::class, 'unsubscribe'])->name('newsletter.unsubscribe.store');
 
-Route::get('/about-us', function () {
-    return Inertia::render('About');
-})->name('about');
-Route::get('/collaborate', function () {
-    return Inertia::render('Partners');
-})->name('collaborate');
-
-// Policy Pages
-Route::get('/shipping-policy', function () {
-    return Inertia::render('policies/ShippingPolicy');
-})->name('policy.shipping');
-
-Route::get('/returns-refunds', function () {
-    return Inertia::render('policies/ReturnsPolicy');
-})->name('policy.returns');
-
-Route::get('/terms-of-service', function () {
-    return Inertia::render('policies/TermsOfService');
-})->name('policy.terms');
-
-Route::get('/privacy-policy', function () {
-    return Inertia::render('policies/PrivacyPolicy');
-})->name('policy.privacy');
+// Content pages, editable per shop (Dashboard > Settings > Pages)
+Route::get('/about-us', [PageController::class, 'show'])->defaults('page', 'about')->name('about');
+Route::get('/collaborate', [PageController::class, 'show'])->defaults('page', 'collaborate')->name('collaborate');
+Route::get('/shipping-policy', [PageController::class, 'show'])->defaults('page', 'shipping')->name('policy.shipping');
+Route::get('/returns-refunds', [PageController::class, 'show'])->defaults('page', 'returns')->name('policy.returns');
+Route::get('/terms-of-service', [PageController::class, 'show'])->defaults('page', 'terms')->name('policy.terms');
+Route::get('/privacy-policy', [PageController::class, 'show'])->defaults('page', 'privacy')->name('policy.privacy');
 
 
 // --- LISTS ---
@@ -204,6 +190,12 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
         Route::get('/general', [App\Http\Controllers\Admin\SettingsController::class, 'general'])->name('general');
         Route::get('/homepage', [App\Http\Controllers\Admin\SettingsController::class, 'homepage'])->name('homepage');
         Route::get('/pricing', [App\Http\Controllers\Admin\SettingsController::class, 'pricing'])->name('pricing');
+        Route::get('/branding', [BrandingController::class, 'edit'])->name('branding');
+        Route::post('/branding', [BrandingController::class, 'update'])->name('branding.update');
+        Route::get('/pages', [BrandingController::class, 'pages'])->name('pages');
+        Route::post('/pages/{page}', [BrandingController::class, 'updatePage'])
+            ->whereIn('page', array_keys(App\Services\ShopBranding::PAGES))
+            ->name('pages.update');
         Route::get('/payments', [App\Http\Controllers\Admin\SettingsController::class, 'payments'])->name('payments');
         Route::post('/payments', [App\Http\Controllers\Admin\SettingsController::class, 'updatePayments'])->name('payments.update');
         Route::post('/payments/test', [App\Http\Controllers\Admin\SettingsController::class, 'testStripe'])->name('payments.test');

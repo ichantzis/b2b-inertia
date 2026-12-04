@@ -30,7 +30,7 @@ class NewOrderAdminNotification extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'New B2B Pinakothiki Order #' . $this->order->order_number,
+            subject: 'New Order #' . $this->order->order_number . ' - ' . config('app.name'),
         );
     }
 

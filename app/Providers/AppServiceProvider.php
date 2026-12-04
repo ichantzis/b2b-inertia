@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use App\Models\Shop;
+use App\Services\ShopBranding;
 use App\Tenancy\CurrentShop;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Log\Context\Repository as ContextRepository;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -41,6 +43,11 @@ class AppServiceProvider extends ServiceProvider
             $shopId = $context->getHidden('shop_id');
 
             app(CurrentShop::class)->set($shopId ? Shop::findOrFail($shopId) : null);
+        });
+
+        // Emails show the sending shop's name and logo.
+        View::composer('emails.*', function ($view) {
+            $view->with('brand', app(ShopBranding::class)->forEmail());
         });
     }
 }

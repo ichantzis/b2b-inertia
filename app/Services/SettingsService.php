@@ -67,6 +67,17 @@ class SettingsService
     }
 
     /**
+     * Delete a setting, so get() returns its default again.
+     */
+    public function forget($key): void
+    {
+        $this->shopId();
+
+        Setting::where('key', $key)->delete();
+        Cache::forget($this->cacheKey($key));
+    }
+
+    /**
      * Store a secret (API keys etc.) encrypted with the APP_KEY.
      * Passing null/empty string removes the stored value.
      */

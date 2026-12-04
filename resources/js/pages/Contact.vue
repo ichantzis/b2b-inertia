@@ -1,7 +1,9 @@
 <script setup>
+import { computed } from 'vue';
 import { Head as InertiaHead, useForm } from '@inertiajs/vue3';
 import { useToast } from 'primevue/usetoast';
 import HeaderLayout from '@/layouts/HeaderLayout.vue';
+import { useShop } from '@/composables/useShop';
 
 // PrimeVue Components
 import InputText from 'primevue/inputtext';
@@ -12,6 +14,7 @@ import Message from 'primevue/message';
 defineOptions({ layout: HeaderLayout })
 
 const toast = useToast();
+const { shop, socialLinks } = useShop();
 
 const form = useForm({
     name: '',
@@ -32,26 +35,29 @@ const submit = () => {
     });
 };
 
+const brand = computed(() => (shop.value.name || '').toUpperCase());
+const description = computed(() => `Contact the ${brand.value} team for custom artworks, handcrafted frames, bespoke applications, and creative collaborations.`);
+
 // SEO Data (JSON-LD)
-const jsonLd = {
+const jsonLd = computed(() => ({
     "@context": "https://schema.org",
     "@type": "ContactPage",
-    "name": "Contact | PINAKOTHIKI",
-    "description": "Contact the PINAKOTHIKI team for custom artworks, handcrafted frames, bespoke applications, and creative collaborations.",
+    "name": `Contact | ${brand.value}`,
+    "description": description.value,
     "url": window.location.href
-};
+}));
 </script>
 
 <template>
     <InertiaHead>
-        <title>Contact | PINAKOTHIKI</title>
-        <meta name="description" content="Contact the PINAKOTHIKI team for custom artworks, handcrafted frames, bespoke applications, and creative collaborations." />
-        <meta name="keywords" content="contact Pinakothiki, custom frames Greece, handcrafted frames, art prints Greece, wholesale art order Greece, B2B art contact" />
-        
+        <title>Contact | {{ brand }}</title>
+        <meta name="description" :content="description" />
+        <meta name="keywords" :content="`contact ${shop.name}, custom frames Greece, handcrafted frames, art prints Greece, wholesale art order Greece, B2B art contact`" />
+
         <!-- Social Meta Tags -->
-        <meta property="og:title" content="Contact PINAKOTHIKI" />
-        <meta property="og:description" content="For custom artworks, handcrafted frames, and creative collaborations, the PINAKOTHIKI team is here to help." />
-        
+        <meta property="og:title" :content="`Contact ${brand}`" />
+        <meta property="og:description" :content="`For custom artworks, handcrafted frames, and creative collaborations, the ${brand} team is here to help.`" />
+
         <component is="script" type="application/ld+json">{{ JSON.stringify(jsonLd) }}</component>
     </InertiaHead>
 
@@ -67,7 +73,7 @@ const jsonLd = {
 
                 <div class="text-surface-300 mb-8 leading-relaxed text-base space-y-4">
                     <p>
-                        The PINAKOTHIKI team is here to help you select the right artworks, frames, and custom art solutions for your space.
+                        The {{ brand }} team is here to help you select the right artworks, frames, and custom art solutions for your space.
                     </p>
                     <p>
                         From individual pieces to complete wall compositions and bespoke applications, we create tailored proposals designed around the character and aesthetic of every interior.
@@ -83,17 +89,12 @@ const jsonLd = {
 
                 <!-- Κοινωνικά Δίκτυα -->
                 <div class="flex gap-6 text-xl">
-                    <a href="https://www.facebook.com/pinakothiki.FineArtPrints" target="_blank" rel="noopener nofollow"
+                    <a v-for="link in socialLinks" :key="link.network" :href="link.url" target="_blank" rel="noopener nofollow"
                         class="w-10 h-10 rounded-full border border-surface-600 flex items-center justify-center hover:bg-white hover:text-surface-900 transition-colors no-underline duration-300"
-                        aria-label="Facebook">
-                        <i class="pi pi-facebook"></i>
+                        :aria-label="link.label">
+                        <i :class="['pi', link.icon]"></i>
                     </a>
-                    <a href="https://www.instagram.com/pinakothiki/" target="_blank" rel="noopener nofollow"
-                        class="w-10 h-10 rounded-full border border-surface-600 flex items-center justify-center hover:bg-white hover:text-surface-900 transition-colors no-underline duration-300"
-                        aria-label="Instagram">
-                        <i class="pi pi-instagram"></i>
-                    </a>
-                    <a href="mailto:info@pinakothiki.gr" target="_blank" rel="nofollow noopener"
+                    <a v-if="shop.contact?.email" :href="`mailto:${shop.contact.email}`" target="_blank" rel="nofollow noopener"
                         class="w-10 h-10 rounded-full border border-surface-600 flex items-center justify-center hover:bg-white hover:text-surface-900 transition-colors no-underline duration-300"
                         aria-label="Email">
                         <i class="pi pi-envelope"></i>

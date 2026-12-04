@@ -3,7 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Order;
-use App\Services\SettingsService;
+use App\Services\ShopBranding;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -31,12 +31,10 @@ class OrderRefunded extends Mailable
 
     public function content(): Content
     {
-        $settings = app(SettingsService::class);
-
         return new Content(
             view: 'emails.orders.refunded',
             with: [
-                'supportEmail' => $settings->get('admin_notification_email', config('mail.from.address')),
+                'supportEmail' => app(ShopBranding::class)->supportEmail(),
                 'isFullRefund' => $this->order->payment_status === 'refunded',
             ],
         );
