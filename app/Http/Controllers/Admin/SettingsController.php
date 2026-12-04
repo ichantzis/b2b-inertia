@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\StripeWebhookController;
+use App\Models\Shop;
+use App\Services\PriceCalculator;
+use App\Services\ProductionService;
 use App\Services\SettingsService;
 use App\Services\StripeService;
+use App\Services\WholesalePricing;
 use App\Models\Setting;
 use App\Models\PricingTier;
 use Illuminate\Http\Request;
@@ -76,14 +80,16 @@ class SettingsController extends Controller
     //     ]);
     // }
 
-    public function general()
+    public function general(ProductionService $production)
     {
         return Inertia::render('dashboard/settings/General', [
             'settings' => [
                 'admin_notification_email' => $this->settings->get('admin_notification_email', config('mail.from.address')),
                 'require_login_for_prices' => (bool) $this->settings->get('require_login_for_prices', false),
                 'allow_public_registration' => (bool) $this->settings->get('allow_public_registration', false),
-            ]
+            ],
+            // The original shop's orders always ship to the customer: no production settings.
+            'production' => Shop::currentId() === Shop::DEFAULT_ID ? null : $production->shopSettings(),
         ]);
     }
 
@@ -124,7 +130,7 @@ class SettingsController extends Controller
         ]);
     }
 
-    public function pricing()
+    public function pricing(WholesalePricing $wholesale)
     {
         $defaultPricing = [
             'canvas_framed' => [['size' => '40x60', 'price' => 144]],
@@ -139,6 +145,8 @@ class SettingsController extends Controller
                 'pricing_config' => $this->settings->get('pricing_config', $defaultPricing),
             ],
             'pricingTiers' => $tiers,
+            // Retail shops see what each print costs them, to price above it.
+            'wholesaleConfig' => Shop::currentId() === Shop::DEFAULT_ID ? null : $wholesale->config(),
         ]);
     }
 
@@ -260,15 +268,7 @@ class SettingsController extends Controller
             'admin_notification_email' => 'sometimes|required|email',
             'require_login_for_prices' => 'sometimes|boolean',
             'allow_public_registration' => 'sometimes|boolean',
-            'pricing_config' => 'sometimes|array',
-            'pricing_config.canvas_framed.*.size' => 'required_with:pricing_config|string',
-            'pricing_config.canvas_framed.*.price' => 'required_with:pricing_config|numeric|min:0',
-            'pricing_config.canvas_framed.*.oil_price' => 'nullable|numeric|min:0',
-            'pricing_config.canvas_noframe.*.size' => 'required_with:pricing_config|string',
-            'pricing_config.canvas_noframe.*.price' => 'required_with:pricing_config|numeric|min:0',
-            'pricing_config.canvas_noframe.*.oil_price' => 'nullable|numeric|min:0',
-            'pricing_config.poster_framed.*.size' => 'required_with:pricing_config|string',
-            'pricing_config.poster_framed.*.price' => 'required_with:pricing_config|numeric|min:0',
+            ...PriceCalculator::configRules('pricing_config'),
             'hero_title' => 'nullable|string|max:255',
             'hero_subtitle' => 'nullable|string|max:255',
             'hero_button1_text' => 'nullable|string|max:50',
@@ -299,40 +299,7 @@ class SettingsController extends Controller
 
         // SORTING LOGIC: Only run if pricing_config is being updated
         if (isset($validated['pricing_config'])) {
-            foreach ($validated['pricing_config'] as $key => &$items) {
-                if (is_array($items)) {
-                    usort($items, function ($a, $b) {
-                        // 1. Normalize Size String
-                        $sizeA = strtolower(trim($a['size']));
-                        $sizeB = strtolower(trim($b['size']));
-
-                        // Parse dimensions
-                        $partsA = array_map('intval', explode('x', $sizeA));
-                        $partsB = array_map('intval', explode('x', $sizeB));
-
-                        // Fallback for bad data
-                        if (count($partsA) < 2) return 1;
-                        if (count($partsB) < 2) return -1;
-
-                        // Calculate Area
-                        $areaA = $partsA[0] * $partsA[1];
-                        $areaB = $partsB[0] * $partsB[1];
-
-                        // Check Squareness
-                        $isSquareA = ($partsA[0] === $partsA[1]);
-                        $isSquareB = ($partsB[0] === $partsB[1]);
-
-                        // Logic: Rectangles First, then Squares
-                        if ($isSquareA !== $isSquareB) {
-                            return $isSquareA ? 1 : -1;
-                        }
-
-                        // If same type, sort by Area
-                        return $areaA <=> $areaB;
-                    });
-                }
-            }
-            unset($items);
+            $validated['pricing_config'] = PriceCalculator::sortConfig($validated['pricing_config']);
         }
 
         if ($request->hasFile('hero_image')) {

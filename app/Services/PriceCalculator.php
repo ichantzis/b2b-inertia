@@ -80,6 +80,66 @@ class PriceCalculator
         ];
     }
 
+    /** The lists of a price list (pricing_config, and the platform's wholesale list). */
+    public const LISTS = ['canvas_framed', 'canvas_noframe', 'poster_framed'];
+
+    /**
+     * Validation rules for a price list submitted as $field (e.g. "pricing_config").
+     */
+    public static function configRules(string $field): array
+    {
+        $rules = [$field => 'sometimes|array'];
+
+        foreach (self::LISTS as $list) {
+            $rules["{$field}.{$list}"] = 'sometimes|array';
+            $rules["{$field}.{$list}.*.size"] = "required_with:{$field}|string";
+            $rules["{$field}.{$list}.*.price"] = "required_with:{$field}|numeric|min:0";
+
+            if ($list !== 'poster_framed') { // posters have no oil option
+                $rules["{$field}.{$list}.*.oil_price"] = 'nullable|numeric|min:0';
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Each list in display order: rectangles before squares, then by area.
+     */
+    public static function sortConfig(array $config): array
+    {
+        foreach ($config as &$items) {
+            if (! is_array($items)) {
+                continue;
+            }
+
+            usort($items, function ($a, $b) {
+                $partsA = array_map('intval', explode('x', strtolower(trim((string) ($a['size'] ?? '')))));
+                $partsB = array_map('intval', explode('x', strtolower(trim((string) ($b['size'] ?? '')))));
+
+                // Bad data last
+                if (count($partsA) < 2) {
+                    return 1;
+                }
+                if (count($partsB) < 2) {
+                    return -1;
+                }
+
+                $isSquareA = $partsA[0] === $partsA[1];
+                $isSquareB = $partsB[0] === $partsB[1];
+
+                if ($isSquareA !== $isSquareB) {
+                    return $isSquareA ? 1 : -1;
+                }
+
+                return ($partsA[0] * $partsA[1]) <=> ($partsB[0] * $partsB[1]);
+            });
+        }
+        unset($items);
+
+        return $config;
+    }
+
     /**
      * Turn the raw pricing_config setting into [list => [normalisedSize => [mono, oil]]].
      * Entries with an empty or zero price are skipped, as in the customizer.
@@ -88,7 +148,7 @@ class PriceCalculator
     {
         $table = [];
 
-        foreach (['canvas_framed', 'canvas_noframe', 'poster_framed'] as $list) {
+        foreach (self::LISTS as $list) {
             $table[$list] = [];
 
             foreach ((array) ($config[$list] ?? []) as $item) {

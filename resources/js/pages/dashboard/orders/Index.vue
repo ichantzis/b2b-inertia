@@ -81,6 +81,14 @@
                                     title="Card (Stripe)"></i>
                             </template>
                         </Column>
+                        <Column field="production_status" header="Production">
+                            <template #body="slotProps">
+                                <Tag v-if="slotProps.data.production_status"
+                                    :value="productionStatusLabel(slotProps.data.production_status)"
+                                    :severity="productionStatusSeverity(slotProps.data.production_status)" />
+                                <span v-else class="text-gray-400 text-sm">Not sent</span>
+                            </template>
+                        </Column>
                         <Column field="created_at" header="Date" sortable>
                             <template #body="slotProps">
                                 {{ formatDate(slotProps.data.created_at) }}
@@ -98,7 +106,7 @@
                                 <Column :footer="`Total Orders on Page: ${orders.data.length}`" :colspan="2" />
                                 <Column :footer="formatCurrency(pageTotalAmount)" />
                                 <Column :footer="formatCurrency(pageTotalPrintOnMaterial)" />
-                                <Column :colspan="4" />
+                                <Column :colspan="5" />
                             </Row>
                         </ColumnGroup>
                         <!-- <template #footer v-if="orders.data && orders.data.length > 0">
@@ -129,6 +137,7 @@ import Card from 'primevue/card';
 import Tag from 'primevue/tag';
 import DatePicker from 'primevue/datepicker';
 import { saveAs } from 'file-saver'; // For triggering download
+import { productionStatusLabel, productionStatusSeverity } from '@/composables/useProductionStatus';
 import axios from 'axios'; // For making HTTP requests
 
 const props = defineProps({

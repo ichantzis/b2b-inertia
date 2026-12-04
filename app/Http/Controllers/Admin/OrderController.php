@@ -19,9 +19,14 @@ use App\Services\PictufyService;
 use App\Services\OrderPaymentService;
 use App\Services\StripeService;
 use App\Models\OrderItem;
+use App\Models\ProductionOrder;
+use App\Http\Controllers\Concerns\StreamsArtworkDownloads;
+use App\Services\ProductionService;
 
 class OrderController extends Controller
 {
+    use StreamsArtworkDownloads;
+
     /**
      * Display a listing of the orders.
      */
@@ -46,7 +51,7 @@ class OrderController extends Controller
         $sortDirection = $request->input('direction') === 'asc' ? 'asc' : 'desc';
 
         // 2. Start Query
-        $query = Order::with('customer');
+        $query = Order::with('customer', 'productionOrder:id,order_id,status');
 
         // Abandoned card checkouts are hidden unless asked for
         $showAbandoned = $request->boolean('show_abandoned');
@@ -92,6 +97,7 @@ class OrderController extends Controller
                 'payment_method_label' => $order->paymentMethodLabel(),
                 'created_at' => $order->created_at->format('Y-m-d H:i:s'),
                 'print_on_material_value' => $order->total_amount * 0.15,
+                'production_status' => $order->productionOrder?->status,
             ]);
 
         return Inertia::render('dashboard/orders/Index', [
@@ -109,11 +115,33 @@ class OrderController extends Controller
     /**
      * Display the specified order.
      */
-    public function show(Order $order) // Renamed from showOrder to show
+    public function show(Order $order, ProductionService $productionService)
     {
-        $order->load('items', 'customer'); // Eager load items and customer
+        $order->load('items', 'customer', 'productionOrder'); // Eager load items and customer
+        $production = $order->productionOrder;
 
         return Inertia::render('dashboard/orders/Show', [ // Or Show.vue if editing is a separate step
+            // Sent to production: its progress. Not yet: what sending would do.
+            'production' => $production ? [
+                'id' => $production->id,
+                'status' => $production->status,
+                'ship_to' => $production->ship_to,
+                'shipping_address' => $production->shipping_address,
+                'wholesale' => $production->isWholesale(),
+                'wholesale_total' => $production->wholesale_total,
+                'wholesale_missing' => $production->wholesaleMissing(),
+                'items' => collect($production->items)
+                    ->map(fn ($item) => ['order_item_id' => $item['order_item_id'], 'wholesale_price' => $item['wholesale_price']])
+                    ->all(),
+                'sent_at' => $production->sent_at?->format('Y-m-d H:i'),
+                'started_at' => $production->started_at?->format('Y-m-d H:i'),
+                'shipped_at' => $production->shipped_at?->format('Y-m-d H:i'),
+                'tracking_number' => $production->tracking_number,
+                'carrier' => $production->carrier,
+                'shop_notes' => $production->shop_notes,
+                'can_withdraw' => $production->status === ProductionOrder::STATUS_QUEUED,
+            ] : null,
+            'productionPreview' => $production ? null : $productionService->preview($order),
             'order' => [ // Transform the main order object
                 'id' => $order->id,
                 'order_number' => $order->order_number,
@@ -393,40 +421,8 @@ class OrderController extends Controller
 
     public function downloadArtwork($orderId, $itemId, PictufyService $pictufyService)
     {
-        // Find the order item
         $orderItem = OrderItem::where('order_id', $orderId)->where('id', $itemId)->firstOrFail();
-        $artworkId = $orderItem->artwork_id;
 
-        if (!$artworkId) {
-            return back()->with('error', 'No artwork ID associated with this item.');
-        }
-
-        // Get the download URL from the service
-        $downloadData = $pictufyService->getDownloadUrl($artworkId);
-
-        if (!$downloadData || empty($downloadData['url'])) {
-            return back()->with('error', 'Could not retrieve download URL from provider.');
-        }
-
-        $remoteUrl = $downloadData['url'];
-        // Use basename to ensure a valid filename
-        $filename = basename($downloadData['filename'] ?? $artworkId . '.jpg');
-
-        // Stream the download directly to output without loading into memory
-        return response()->streamDownload(function () use ($remoteUrl) {
-            // Open a stream to the remote URL
-            // We use standard fopen which supports http/https stream wrappers
-            // 'rb' = read binary
-            $stream = fopen($remoteUrl, 'rb');
-            
-            if ($stream) {
-                while (!feof($stream)) {
-                    // Read 8KB chunks and output immediately
-                    echo fread($stream, 8192);
-                    flush(); // Force output to browser
-                }
-                fclose($stream);
-            }
-        }, $filename);
+        return $this->streamArtwork($orderItem->artwork_id, $pictufyService);
     }
 }

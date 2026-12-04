@@ -12,6 +12,9 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\Admin\BrandingController;
+use App\Http\Controllers\Admin\OrderProductionController;
+use App\Http\Controllers\Admin\ProductionOrderController;
+use App\Http\Controllers\Admin\ProductionSettingsController;
 use App\Http\Controllers\StripeWebhookController;
 // --- NEW CONTROLLERS ---
 use App\Http\Controllers\ArtworkController;
@@ -176,6 +179,20 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
     Route::get('/orders/{order}/items/{item}/download', [App\Http\Controllers\Admin\OrderController::class, 'downloadArtwork'])
         ->middleware('platform')
         ->name('orders.download-artwork');
+    // A shop sends its order to the platform's production queue (or takes it back while queued).
+    Route::post('/orders/{order:id}/production', [OrderProductionController::class, 'store'])->name('orders.production.store');
+    Route::delete('/orders/{order:id}/production', [OrderProductionController::class, 'destroy'])->name('orders.production.destroy');
+    // --- PRODUCTION QUEUE (every shop's sent orders: platform admins) ---
+    Route::middleware('platform')->prefix('production')->name('production.')->group(function () {
+        Route::get('/', [ProductionOrderController::class, 'index'])->name('index');
+        Route::get('/export', [ProductionOrderController::class, 'export'])->name('export');
+        Route::get('/{production}', [ProductionOrderController::class, 'show'])->whereNumber('production')->name('show');
+        Route::put('/{production}', [ProductionOrderController::class, 'update'])->whereNumber('production')->name('update');
+        Route::post('/{production}/recalculate', [ProductionOrderController::class, 'recalculate'])->whereNumber('production')->name('recalculate');
+        Route::get('/{production}/items/{index}/download', [ProductionOrderController::class, 'download'])
+            ->whereNumber(['production', 'index'])
+            ->name('download');
+    });
     Route::resource('users', AdminUserController::class)->except(['show']);
     Route::patch('/coupons/{coupon}/toggle', [App\Http\Controllers\Admin\CouponController::class, 'toggleStatus'])->name('coupons.toggle');
     Route::resource('coupons', \App\Http\Controllers\Admin\CouponController::class)->names('coupons');
@@ -199,6 +216,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
         Route::get('/payments', [App\Http\Controllers\Admin\SettingsController::class, 'payments'])->name('payments');
         Route::post('/payments', [App\Http\Controllers\Admin\SettingsController::class, 'updatePayments'])->name('payments.update');
         Route::post('/payments/test', [App\Http\Controllers\Admin\SettingsController::class, 'testStripe'])->name('payments.test');
+        Route::post('/production', [ProductionSettingsController::class, 'update'])->name('production.update');
         Route::post('/pricing-tiers', [PricingTierController::class, 'store'])->name('pricing-tiers.store');
         Route::put('/pricing-tiers/{pricingTier}', [PricingTierController::class, 'update'])->name('pricing-tiers.update');
         Route::delete('/pricing-tiers/{pricingTier}', [PricingTierController::class, 'destroy'])->name('pricing-tiers.destroy');
@@ -213,6 +231,9 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
             Route::get('/lists', [ArtworkListController::class, 'index'])->name('lists.index');
             Route::post('/lists/reorder', [ArtworkListController::class, 'reorder'])->name('lists.reorder');
             Route::post('/lists/{artworkList}', [ArtworkListController::class, 'update'])->name('lists.update');
+
+            Route::get('/wholesale', [ProductionSettingsController::class, 'wholesale'])->name('wholesale');
+            Route::post('/wholesale', [ProductionSettingsController::class, 'updateWholesale'])->name('wholesale.update');
         });
     });
 });

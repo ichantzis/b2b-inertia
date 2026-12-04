@@ -226,6 +226,12 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    /** Set once the shop sends the order to production (App\Services\ProductionService). */
+    public function productionOrder()
+    {
+        return $this->hasOne(ProductionOrder::class);
+    }
+
     /**
      * Get the route key for the model.
      * This tells Laravel to look for 'order_number' in URLs instead of 'id'.

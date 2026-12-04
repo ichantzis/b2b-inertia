@@ -113,6 +113,40 @@
                 </template>
             </Card>
 
+            <!-- Retail shops: what each print costs them, to price above it -->
+            <Card v-if="wholesaleConfig" class="lg:col-span-2">
+                <template #title>
+                    <div class="flex items-center gap-2">
+                        <i class="pi pi-building text-xl"></i>
+                        <span>Your Wholesale Cost</span>
+                    </div>
+                </template>
+                <template #subtitle>
+                    What you pay for each print you send to production. Set your prices above it.
+                </template>
+                <template #content>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div v-for="list in wholesaleLists" :key="list.key">
+                            <div class="font-medium mb-2">{{ list.label }}</div>
+                            <DataTable :value="wholesaleConfig[list.key] || []" class="p-datatable-sm" size="small">
+                                <Column field="size" header="Size" />
+                                <Column header="Price">
+                                    <template #body="{ data }">{{ formatCurrency(data.price) }}</template>
+                                </Column>
+                                <Column v-if="list.oil" header="Oil">
+                                    <template #body="{ data }">
+                                        {{ Number(data.oil_price) > 0 ? formatCurrency(data.oil_price) : '—' }}
+                                    </template>
+                                </Column>
+                                <template #empty>
+                                    <span class="text-sm text-gray-500">No sizes yet.</span>
+                                </template>
+                            </DataTable>
+                        </div>
+                    </div>
+                </template>
+            </Card>
+
         </div>
     </Container>
 </template>
@@ -145,8 +179,18 @@ defineOptions({
 
 const props = defineProps({
     settings: Object,
-    pricingTiers: Array
+    pricingTiers: Array,
+    wholesaleConfig: { type: Object, default: null }, // retail shops only
 });
+
+const wholesaleLists = [
+    { key: 'canvas_framed', label: 'Canvas (Framed)', oil: true },
+    { key: 'canvas_noframe', label: 'Canvas (No Frame)', oil: true },
+    { key: 'poster_framed', label: 'Poster (Framed)', oil: false },
+];
+
+const formatCurrency = (value) => new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' })
+    .format(Number(value || 0));
 
 const toast = useToast();
 

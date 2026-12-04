@@ -26,6 +26,13 @@ const baseMenuItems = [
         route: route('dashboard.orders.index'),
     },
     {
+        label: 'Production',
+        icon: 'pi pi-fw pi-box',
+        routeName: 'dashboard.production',
+        route: route('dashboard.production.index'),
+        platformOnly: true, // every shop's production queue
+    },
+    {
         label: 'Users',
         icon: 'pi pi-fw pi-users',
         routeName: 'dashboard.users',
@@ -77,6 +84,13 @@ const baseMenuItems = [
                 icon: 'pi pi-fw pi-dollar',
                 routeName: 'dashboard.settings.pricing',
                 route: route('dashboard.settings.pricing'),
+            },
+            {
+                label: 'Wholesale Prices',
+                icon: 'pi pi-fw pi-building',
+                routeName: 'dashboard.settings.wholesale',
+                route: route('dashboard.settings.wholesale'),
+                platformOnly: true, // what retail shops pay the platform
             },
             {
                 label: 'Payments',

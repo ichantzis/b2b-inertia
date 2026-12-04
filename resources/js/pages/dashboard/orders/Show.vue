@@ -425,6 +425,9 @@
                         </div>
 
                         <div class="md:col-span-1 space-y-6">
+                            <OrderProductionCard :order-id="order.id" :items="order.items"
+                                :production="production" :preview="productionPreview" />
+
                             <Card v-if="order.payment_method === 'stripe'">
                                 <template #title>
                                     <div class="flex justify-between items-center">
@@ -596,6 +599,7 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import Container from '@/components/Container.vue';
 import PageTitleSection from '@/components/PageTitleSection.vue';
 import FramedArtworkPreview from '@/components/FramedArtworkPreview.vue';
+import OrderProductionCard from '@/components/dashboard/OrderProductionCard.vue';
 import Card from 'primevue/card';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
@@ -607,6 +611,8 @@ import { useCountries } from '@/composables/useCountries';
 
 const props = defineProps({
     order: Object,
+    production: { type: Object, default: null }, // sent to production: its progress
+    productionPreview: { type: Object, default: null }, // not sent yet: what sending would do
 });
 
 const page = usePage();
