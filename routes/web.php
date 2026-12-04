@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\OrderProductionController;
 use App\Http\Controllers\Admin\ProductionOrderController;
 use App\Http\Controllers\Admin\ProductionSettingsController;
+use App\Http\Controllers\Admin\ShopController;
 use App\Http\Controllers\StripeWebhookController;
 // --- NEW CONTROLLERS ---
 use App\Http\Controllers\ArtworkController;
@@ -53,17 +54,17 @@ Route::get('/', function (SettingsService $settingsService) {
             'col1' => [
                 'title' => $settingsService->get('col1_title', 'Featured Title 1'),
                 'link'  => $settingsService->get('col1_link', '#'),
-                'image' => $settingsService->get('col1_image', '/images/placeholder.png'),
+                'image' => $settingsService->get('col1_image', '/images/column_1.webp'),
             ],
             'col2' => [
                 'title' => $settingsService->get('col2_title', 'Featured Title 2'),
                 'link'  => $settingsService->get('col2_link', '#'),
-                'image' => $settingsService->get('col2_image', '/images/placeholder.png'),
+                'image' => $settingsService->get('col2_image', '/images/column_2.webp'),
             ],
             'col3' => [
                 'title' => $settingsService->get('col3_title', 'Featured Title 3'),
                 'link'  => $settingsService->get('col3_link', '#'),
-                'image' => $settingsService->get('col3_image', '/images/placeholder.png'),
+                'image' => $settingsService->get('col3_image', '/images/column_3.webp'),
             ]
         ],
         'editorSettings' => [
@@ -192,6 +193,22 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
         Route::get('/{production}/items/{index}/download', [ProductionOrderController::class, 'download'])
             ->whereNumber(['production', 'index'])
             ->name('download');
+    });
+    // --- SHOPS (create retail shops, their domains and admins: platform admins) ---
+    Route::middleware('platform')->prefix('shops')->name('shops.')->group(function () {
+        Route::get('/', [ShopController::class, 'index'])->name('index');
+        Route::get('/create', [ShopController::class, 'create'])->name('create');
+        Route::post('/', [ShopController::class, 'store'])->name('store');
+        Route::get('/{shop}', [ShopController::class, 'edit'])->whereNumber('shop')->name('edit');
+        Route::put('/{shop}', [ShopController::class, 'update'])->whereNumber('shop')->name('update');
+        Route::post('/{shop}/domains', [ShopController::class, 'storeDomain'])->whereNumber('shop')->name('domains.store');
+        Route::patch('/{shop}/domains/{domain}/primary', [ShopController::class, 'makePrimary'])
+            ->whereNumber(['shop', 'domain'])->scopeBindings()->name('domains.primary');
+        Route::delete('/{shop}/domains/{domain}', [ShopController::class, 'destroyDomain'])
+            ->whereNumber(['shop', 'domain'])->scopeBindings()->name('domains.destroy');
+        Route::post('/{shop}/admins', [ShopController::class, 'storeAdmin'])->whereNumber('shop')->name('admins.store');
+        Route::post('/{shop}/admins/{user}/invite', [ShopController::class, 'resendInvitation'])
+            ->whereNumber(['shop', 'user'])->name('admins.invite');
     });
     Route::resource('users', AdminUserController::class)->except(['show']);
     Route::patch('/coupons/{coupon}/toggle', [App\Http\Controllers\Admin\CouponController::class, 'toggleStatus'])->name('coupons.toggle');

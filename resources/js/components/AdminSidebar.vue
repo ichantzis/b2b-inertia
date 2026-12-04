@@ -33,6 +33,13 @@ const baseMenuItems = [
         platformOnly: true, // every shop's production queue
     },
     {
+        label: 'Shops',
+        icon: 'pi pi-fw pi-shop',
+        routeName: 'dashboard.shops',
+        route: route('dashboard.shops.index'),
+        platformOnly: true, // create retail shops, their domains and admins
+    },
+    {
         label: 'Users',
         icon: 'pi pi-fw pi-users',
         routeName: 'dashboard.users',

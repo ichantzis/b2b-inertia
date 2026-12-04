@@ -51,10 +51,14 @@ class CurrentShop
             return;
         }
 
+        // A retail shop without its own From name sends as itself, never with the platform's .env name.
+        $fromName = $shop->mail_from_name
+            ?: ($shop->id === Shop::DEFAULT_ID ? $this->baseConfig['mail.from.name'] : $shop->name);
+
         config([
             'app.name' => $shop->name,
             'mail.from.address' => $shop->mail_from_address ?: $this->baseConfig['mail.from.address'],
-            'mail.from.name' => $shop->mail_from_name ?: $this->baseConfig['mail.from.name'],
+            'mail.from.name' => $fromName,
         ]);
 
         // Serialized into every queued job's payload, so the job runs as this shop too.

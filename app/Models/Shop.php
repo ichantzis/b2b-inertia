@@ -46,6 +46,24 @@ class Shop extends Model
         return $this->hasOne(ShopDomain::class)->where('is_primary', true);
     }
 
+    // The shop's own rows, whichever shop is current (platform overview: Dashboard > Shops).
+    // Without lifting the "shop" scope they would also be filtered by the current shop.
+
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class)->withoutGlobalScope('shop');
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class)->withoutGlobalScope('shop');
+    }
+
+    public function productionOrders(): HasMany
+    {
+        return $this->hasMany(ProductionOrder::class)->withoutGlobalScope('shop');
+    }
+
     /**
      * Base URL for links built outside a request (queued mail, console).
      * The shop on APP_URL's host keeps APP_URL itself, so its scheme and port are preserved.

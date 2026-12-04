@@ -301,7 +301,7 @@ onMounted(() => {
             </div>
             <!-- Εικόνα -->
             <div class="w-full h-[300px] md:h-[500px]">
-                <img :src="editorSettings.image" class="w-full h-full object-cover" />
+                <img v-if="editorSettings.image" :src="editorSettings.image" class="w-full h-full object-cover" />
             </div>
         </div>
     </section>
