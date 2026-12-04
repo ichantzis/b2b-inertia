@@ -32,6 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // 'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class, // Usually already defined
 
             'admin' => \App\Http\Middleware\AdminMiddleware::class, // <-- THIS IS THE LINE YOU ADD
+            // Platform-wide features (shared catalog, Pictufy files): platform admins only.
+            'platform' => \App\Http\Middleware\PlatformAdminMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

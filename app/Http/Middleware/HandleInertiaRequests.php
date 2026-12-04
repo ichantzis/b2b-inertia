@@ -42,6 +42,9 @@ class HandleInertiaRequests extends Middleware
             
             'auth' => [
                 'user' => $request->user(),
+                // Dashboard access / platform-wide features (shared catalog, Pictufy files).
+                'isAdmin' => (bool) $request->user()?->isAdmin(),
+                'isPlatformAdmin' => (bool) $request->user()?->isPlatformAdmin(),
             ],
             
             'flash' => [

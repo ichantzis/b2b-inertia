@@ -120,7 +120,7 @@ class AuthenticatedSessionController extends Controller
         session()->flash('login_success_message', "Welcome back, {$userName}!");
 
         // Redirect if admin
-        if ($user->role === 'admin') {
+        if ($user->isAdmin()) {
             return redirect()->intended(route('dashboard.index', absolute: false));
         }
 

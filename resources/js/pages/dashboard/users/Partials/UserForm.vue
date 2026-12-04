@@ -168,6 +168,7 @@ import Select from 'primevue/select';
 import Button from 'primevue/button';
 import Divider from 'primevue/divider';
 import { useCountries } from '@/composables/useCountries';
+import { roleOptions as toRoleOptions } from '@/composables/useRoles';
 
 const props = defineProps({
     user: {
@@ -231,9 +232,7 @@ const form = useForm({
     country_object: savedCountry, // Bind to Select
 });
 
-const roleOptions = computed(() =>
-    props.userRoles.map(role => ({ label: role.charAt(0).toUpperCase() + role.slice(1), value: role }))
-);
+const roleOptions = computed(() => toRoleOptions(props.userRoles));
 
 const tierOptions = computed(() => {
     const options = props.pricingTiers.map(tier => ({

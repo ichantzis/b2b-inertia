@@ -47,9 +47,40 @@ class User extends Authenticatable
         'remember_token',
     ];
 
-    public function isAdmin()
+    public const ROLE_CUSTOMER = 'customer';
+
+    /** Runs their own shop's dashboard (orders, users, coupons, shop settings). */
+    public const ROLE_ADMIN = 'admin';
+
+    /** Runs the platform: shared catalog (Pictufy sync, curated lists), high-res files. Shop 1 only. */
+    public const ROLE_PLATFORM_ADMIN = 'platform_admin';
+
+    public const ROLES = [self::ROLE_CUSTOMER, self::ROLE_ADMIN, self::ROLE_PLATFORM_ADMIN];
+
+    /** Roles with access to the dashboard. */
+    public const ADMIN_ROLES = [self::ROLE_ADMIN, self::ROLE_PLATFORM_ADMIN];
+
+    /** Dashboard access (shop admin or platform admin). */
+    public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return in_array($this->role, self::ADMIN_ROLES, true);
+    }
+
+    /**
+     * Platform powers need the role *and* an account of the platform's own shop, so a
+     * platform_admin row in another shop's users grants nothing.
+     */
+    public function isPlatformAdmin(): bool
+    {
+        return $this->role === self::ROLE_PLATFORM_ADMIN && (int) $this->shop_id === Shop::DEFAULT_ID;
+    }
+
+    /** Roles this user may give others in the users admin. */
+    public function assignableRoles(): array
+    {
+        return $this->isPlatformAdmin()
+            ? self::ROLES
+            : [self::ROLE_CUSTOMER, self::ROLE_ADMIN];
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\Shop;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Stripe\Checkout\Session;
@@ -14,7 +15,7 @@ use Stripe\StripeClient;
  * Thin wrapper around the Stripe SDK.
  *
  * Credentials come from the settings table (Dashboard > Settings > Payments) for the
- * active mode (test|live), falling back to config('services.stripe') / .env.
+ * active mode (test|live), falling back to config('services.stripe') / .env for the original shop only.
  */
 class StripeService
 {
@@ -37,17 +38,32 @@ class StripeService
 
     public function publishableKey(): ?string
     {
-        return $this->settings->get("stripe_{$this->mode()}_publishable_key") ?: config('services.stripe.key');
+        return $this->settings->get("stripe_{$this->mode()}_publishable_key") ?: $this->envFallback('key');
     }
 
     public function secretKey(): ?string
     {
-        return $this->settings->getEncrypted("stripe_{$this->mode()}_secret_key") ?: config('services.stripe.secret');
+        return $this->settings->getEncrypted("stripe_{$this->mode()}_secret_key") ?: $this->envFallback('secret');
     }
 
     public function webhookSecret(): ?string
     {
-        return $this->settings->getEncrypted("stripe_{$this->mode()}_webhook_secret") ?: config('services.stripe.webhook_secret');
+        return $this->settings->getEncrypted("stripe_{$this->mode()}_webhook_secret") ?: $this->envFallback('webhook_secret');
+    }
+
+    /** The active mode's secret key comes from .env, not from the settings (original shop only). */
+    public function usesEnvSecret(): bool
+    {
+        return ! $this->settings->getEncrypted("stripe_{$this->mode()}_secret_key") && (bool) $this->envFallback('secret');
+    }
+
+    /**
+     * The .env keys are the original shop's Stripe account. Other shops use only the keys
+     * they saved, so their customers never pay into the platform's account.
+     */
+    private function envFallback(string $key): ?string
+    {
+        return Shop::currentId() === Shop::DEFAULT_ID ? config("services.stripe.{$key}") : null;
     }
 
     /**

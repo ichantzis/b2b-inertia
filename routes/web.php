@@ -186,7 +186,9 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
     Route::get('/orders/{order:id}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::put('/orders/{order:id}', [AdminOrderController::class, 'update'])->name('orders.update');
     Route::post('/orders/{order:id}/refund', [AdminOrderController::class, 'refund'])->name('orders.refund');
+    // High-res Pictufy files are for production only: platform admins.
     Route::get('/orders/{order}/items/{item}/download', [App\Http\Controllers\Admin\OrderController::class, 'downloadArtwork'])
+        ->middleware('platform')
         ->name('orders.download-artwork');
     Route::resource('users', AdminUserController::class)->except(['show']);
     Route::patch('/coupons/{coupon}/toggle', [App\Http\Controllers\Admin\CouponController::class, 'toggleStatus'])->name('coupons.toggle');
@@ -211,11 +213,15 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
 
         // POST Routes για αποθήκευση και εκτέλεση εντολών
         Route::post('/', [App\Http\Controllers\Admin\SettingsController::class, 'update'])->name('update');
-        Route::post('/run-command', [App\Http\Controllers\Admin\SettingsController::class, 'runCommand'])->name('command');
 
-        Route::get('/lists', [ArtworkListController::class, 'index'])->name('lists.index');
-        Route::post('/lists/reorder', [ArtworkListController::class, 'reorder'])->name('lists.reorder');
-        Route::post('/lists/{artworkList}', [ArtworkListController::class, 'update'])->name('lists.update');
+        // Shared catalog (every shop sees it): Pictufy sync and curated lists are platform-only.
+        Route::middleware('platform')->group(function () {
+            Route::post('/run-command', [App\Http\Controllers\Admin\SettingsController::class, 'runCommand'])->name('command');
+
+            Route::get('/lists', [ArtworkListController::class, 'index'])->name('lists.index');
+            Route::post('/lists/reorder', [ArtworkListController::class, 'reorder'])->name('lists.reorder');
+            Route::post('/lists/{artworkList}', [ArtworkListController::class, 'update'])->name('lists.update');
+        });
     });
 });
 

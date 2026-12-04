@@ -86,7 +86,7 @@ const userOpTimer = ref(null); // Timer for user menu hover delay
 const mainMenuItems = computed(() => {
     const items = [];
 
-    if (page.props.auth?.user?.role === 'admin') {
+    if (page.props.auth?.isAdmin) {
         items.push({
             label: 'Dashboard',
             route: route('dashboard.index'),

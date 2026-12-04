@@ -45,7 +45,7 @@ class DashboardController extends Controller
         // --- 4. Basic Stats ---
         $orderCount = Order::countable()->count();
         // Exclude admins from customer count if necessary
-        $customerCount = User::where('role', '!=', 'admin')->count();
+        $customerCount = User::whereNotIn('role', User::ADMIN_ROLES)->count();
         
         // Calculate Average Order Value (AOV) based on the current quarter revenue or total revenue
         // Here we use the total historical revenue for a general AOV, or you can use $revenue for quarterly AOV

@@ -171,7 +171,7 @@ class SettingsController extends Controller
             ],
             'maskedSecrets' => $secrets,
             'stripeConfigured' => $stripe->isConfigured(),
-            'usingEnvFallback' => ! $this->settings->getEncrypted("stripe_{$stripe->mode()}_secret_key") && (bool) config('services.stripe.secret'),
+            'usingEnvFallback' => $stripe->usesEnvSecret(),
             'webhookUrl' => route('stripe.webhook'),
             'webhookEvents' => StripeWebhookController::EVENTS,
         ]);

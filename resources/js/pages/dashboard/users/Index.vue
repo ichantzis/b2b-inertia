@@ -42,8 +42,7 @@
                         <Column field="email" header="Email" sortable />
                         <Column field="role" header="Role" sortable>
                             <template #body="slotProps">
-                                <Tag :value="slotProps.data.role" :severity="getRoleSeverity(slotProps.data.role)"
-                                    class="capitalize" />
+                                <Tag :value="roleLabel(slotProps.data.role)" :severity="getRoleSeverity(slotProps.data.role)" />
                             </template>
                         </Column>
                         <!-- ΝΕΑ ΣΤΗΛΗ ΓΙΑ ΤΟΝ ΠΙΝΑΚΑ -->
@@ -63,11 +62,14 @@
                         </Column>
                         <Column header="Actions">
                             <template #body="slotProps">
-                                <Link :href="route('dashboard.users.edit', slotProps.data.id)">
-                                    <Button icon="pi pi-pencil" class="p-button-sm p-button-text p-button-info mr-2" />
-                                </Link>
-                                <Button icon="pi pi-trash" class="p-button-sm p-button-text p-button-danger"
-                                    @click="confirmDeleteUser(slotProps.data)" />
+                                <!-- Only a platform admin may change a platform admin -->
+                                <template v-if="slotProps.data.role !== 'platform_admin' || $page.props.auth.isPlatformAdmin">
+                                    <Link :href="route('dashboard.users.edit', slotProps.data.id)">
+                                        <Button icon="pi pi-pencil" class="p-button-sm p-button-text p-button-info mr-2" />
+                                    </Link>
+                                    <Button icon="pi pi-trash" class="p-button-sm p-button-text p-button-danger"
+                                        @click="confirmDeleteUser(slotProps.data)" />
+                                </template>
                             </template>
                         </Column>
                     </DataTable>
@@ -99,6 +101,7 @@ import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
 import ConfirmDialog from 'primevue/confirmdialog';
 import { useConfirm } from 'primevue/useconfirm';
+import { roleLabel, roleSeverity, roleOptions as toRoleOptions } from '@/composables/useRoles';
 
 const props = defineProps({
     users: Object,
@@ -115,9 +118,7 @@ const filterForm = useForm({
     pricing_tier_id: props.filters?.pricing_tier_id || null, // ΝΕΟ ΠΕΔΙΟ ΣΤΗ ΦΟΡΜΑ
 });
 
-const roleOptions = ref(
-    props.userRoles.map(role => ({ label: role.charAt(0).toUpperCase() + role.slice(1), value: role }))
-);
+const roleOptions = ref(toRoleOptions(props.userRoles));
 
 // Υπολογισμός των επιλογών για το φίλτρο των Tiers
 const tierOptions = computed(() => {
@@ -153,10 +154,7 @@ const formatDate = (dateString) => {
     });
 };
 
-const getRoleSeverity = (role) => {
-    if (role === 'admin') return 'danger';
-    return 'info';
-};
+const getRoleSeverity = roleSeverity;
 
 const onPage = (event) => {
     router.get(route('dashboard.users.index'), {

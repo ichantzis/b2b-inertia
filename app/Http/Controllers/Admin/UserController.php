@@ -71,7 +71,7 @@ class UserController extends Controller
             'users' => $users,
             // Προσθήκη του pricing_tier_id στα φίλτρα που επιστρέφονται
             'filters' => $request->only(['search', 'role', 'pricing_tier_id']), 
-            'userRoles' => config('app.user_roles', ['user', 'admin']),
+            'userRoles' => auth()->user()->assignableRoles(),
             // ΝΕΟ: Στέλνουμε τις βαθμίδες για το dropdown του φίλτρου
             'pricingTiers' => PricingTier::orderBy('discount_percentage')->get(), 
         ]);
@@ -83,7 +83,7 @@ class UserController extends Controller
     public function create()
     {
         return Inertia::render('dashboard/users/Create', [
-            'userRoles' => config('app.user_roles', ['user', 'admin']),
+            'userRoles' => auth()->user()->assignableRoles(),
             // Στέλνουμε τις διαθέσιμες βαθμίδες στη φόρμα
             'pricingTiers' => PricingTier::orderBy('discount_percentage')->get(), 
         ]);
@@ -99,7 +99,7 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->where('shop_id', Shop::currentId())],
             'password' => ['required','confirmed', PasswordRules::defaults()],
-            'role' => ['required', Rule::in(config('app.user_roles', ['user', 'admin']))],
+            'role' => ['required', Rule::in(auth()->user()->assignableRoles())],
 
             // Επικύρωση για το Pricing Tier
             'pricing_tier_id' => ['nullable', Rule::exists('pricing_tiers', 'id')->where('shop_id', Shop::currentId())],
@@ -122,7 +122,7 @@ class UserController extends Controller
         $user = User::create([
             'name' => $validatedData['name'],
             'email' => $validatedData['email'],
-            'password' => Hash::make($validatedData['password'] || Str::random(10)),
+            'password' => Hash::make($validatedData['password']),
             'role' => $validatedData['role'],
             'pricing_tier_id' => $validatedData['pricing_tier_id'] ?? null, // Αποθήκευση του tier
             'phone' => $validatedData['phone'],
@@ -157,6 +157,8 @@ class UserController extends Controller
      */
     public function edit(User $user)
     {
+        $this->ensureCanManage($user);
+
         return Inertia::render('dashboard/users/Edit', [
             'user' => [
                 'id' => $user->id,
@@ -179,7 +181,7 @@ class UserController extends Controller
                 'created_at' => $user->created_at->format('Y-m-d H:i:s'),
                 'updated_at' => $user->updated_at->format('Y-m-d H:i:s'),
             ],
-            'userRoles' => config('app.user_roles', ['user', 'admin']),
+            'userRoles' => auth()->user()->assignableRoles(),
             'pricingTiers' => PricingTier::orderBy('discount_percentage')->get(), // Στέλνουμε τις βαθμίδες
         ]);
     }
@@ -189,11 +191,13 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user)
     {
+        $this->ensureCanManage($user);
+
         $validatedData = $request->validate([
             'name' => 'required|string|max:255',
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->where('shop_id', Shop::currentId())->ignore($user->id)],
             'password' => ['nullable', 'confirmed', PasswordRules::defaults()],
-            'role' => ['required', Rule::in(config('app.user_roles', ['user', 'admin']))],
+            'role' => ['required', Rule::in(auth()->user()->assignableRoles())],
 
             // Επικύρωση για το Pricing Tier
             'pricing_tier_id' => ['nullable', Rule::exists('pricing_tiers', 'id')->where('shop_id', Shop::currentId())],
@@ -212,12 +216,8 @@ class UserController extends Controller
             'tax_office'   => 'nullable|string|max:50',
         ]);
 
-        // Prevent self-demotion if user is the only admin
-        if ($user->id === auth()->id() && $user->role === 'admin' && $validatedData['role'] !== 'admin') {
-            $adminCount = User::where('role', 'admin')->count();
-            if ($adminCount <= 1) {
-                return redirect()->back()->withErrors(['role' => 'Cannot change role of the only admin.']);
-            }
+        if ($error = $this->lastAdminError($user, $validatedData['role'])) {
+            return redirect()->back()->withErrors(['role' => $error]);
         }
 
         $user->name = $validatedData['name'];
@@ -250,18 +250,46 @@ class UserController extends Controller
      */
     public function destroy(User $user)
     {
+        $this->ensureCanManage($user);
+
         if ($user->id === auth()->id()) {
             return redirect()->route('dashboard.users.index')->with('error', 'You cannot delete your own account.');
         }
 
-        if ($user->role === 'admin') {
-            $adminCount = User::where('role', 'admin')->count();
-            if ($adminCount <= 1) {
-                return redirect()->route('dashboard.users.index')->with('error', 'Cannot delete the only admin account.');
-            }
+        if ($error = $this->lastAdminError($user, null)) {
+            return redirect()->route('dashboard.users.index')->with('error', $error);
         }
 
         $user->delete();
         return redirect()->route('dashboard.users.index')->with('success', 'User deleted successfully.');
+    }
+
+    /** Only a platform admin may edit or delete a platform admin. */
+    private function ensureCanManage(User $user): void
+    {
+        abort_if(
+            $user->role === User::ROLE_PLATFORM_ADMIN && ! auth()->user()->isPlatformAdmin(),
+            403,
+            'Only a platform administrator can change this account.'
+        );
+    }
+
+    /**
+     * Why $user may not become $newRole (null = deleted): a shop must keep an admin,
+     * and the platform must keep a platform admin. Null when the change is fine.
+     */
+    private function lastAdminError(User $user, ?string $newRole): ?string
+    {
+        if ($user->isAdmin() && ! in_array($newRole, User::ADMIN_ROLES, true)
+            && User::whereIn('role', User::ADMIN_ROLES)->count() <= 1) {
+            return 'This is the only admin of the shop.';
+        }
+
+        if ($user->role === User::ROLE_PLATFORM_ADMIN && $newRole !== User::ROLE_PLATFORM_ADMIN
+            && User::where('role', User::ROLE_PLATFORM_ADMIN)->count() <= 1) {
+            return 'This is the only platform admin.';
+        }
+
+        return null;
     }
 }

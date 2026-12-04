@@ -77,6 +77,7 @@ const baseMenuItems = [
                 icon: 'pi pi-fw pi-list',
                 routeName: 'dashboard.settings.lists',
                 route: route('dashboard.settings.lists.index'),
+                platformOnly: true, // shared catalog: platform admins only
             }
         ]
     },
@@ -94,8 +95,10 @@ const baseMenuItems = [
 const panelMenuItems = computed(() => {
     const current = currentRoute.value || '';
 
+    const isPlatformAdmin = page.props.auth?.isPlatformAdmin;
+
     const buildMenu = (items) => {
-        return items.map(item => {
+        return items.filter(item => !item.platformOnly || isPlatformAdmin).map(item => {
             const newItem = { ...item };
             if (newItem.items) {
                 newItem.items = buildMenu(newItem.items);

@@ -68,7 +68,8 @@
                 </template>
             </Card>
 
-            <Card class="h-full">
+            <!-- Shared catalog: only the platform admin syncs it -->
+            <Card v-if="$page.props.auth.isPlatformAdmin" class="h-full">
                 <template #title>
                     <div class="flex items-center gap-2">
                         <i class="pi pi-cloud-download text-xl"></i>

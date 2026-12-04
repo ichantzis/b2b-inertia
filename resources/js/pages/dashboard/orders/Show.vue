@@ -512,14 +512,16 @@
                                                         }}
                                                     </p>
                                                 </div>
-                                                <a :href="route('dashboard.orders.download-artwork', { order: order.id, item: item.id })"
+                                                <!-- High-res files are for production: platform admins only -->
+                                                <a v-if="$page.props.auth.isPlatformAdmin"
+                                                    :href="route('dashboard.orders.download-artwork', { order: order.id, item: item.id })"
                                                     target="_blank" rel="noopener noreferrer" class="desktop-download">
                                                     <Button icon="pi pi-download" label="High Res" size="small"
                                                         severity="info" outlined />
                                                 </a>
                                             </div>
                                             <!-- Mobile: show download button as its own block below the item on narrow screens -->
-                                            <div class="mobile-download mt-2">
+                                            <div v-if="$page.props.auth.isPlatformAdmin" class="mobile-download mt-2">
                                                 <a :href="route('dashboard.orders.download-artwork', { order: order.id, item: item.id })"
                                                     target="_blank" rel="noopener noreferrer">
                                                     <Button icon="pi pi-download" label="High Res" size="small"
