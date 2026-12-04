@@ -3,11 +3,18 @@
 namespace App\Services;
 
 use App\Models\Setting;
+use App\Models\Shop;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
+use LogicException;
 
+/**
+ * Settings belong to the current shop (Setting uses BelongsToShop). Without a current shop
+ * (plain console code) every method throws rather than read another shop's settings:
+ * wrap such code in CurrentShop::run().
+ */
 class SettingsService
 {
     /**
@@ -16,7 +23,7 @@ class SettingsService
     public function get($key, $default = null)
     {
         // Cache settings for 24 hours to improve performance
-        return Cache::remember("setting_{$key}", 60 * 24, function () use ($key, $default) {
+        return Cache::remember($this->cacheKey($key), 60 * 24, function () use ($key, $default) {
             $setting = Setting::where('key', $key)->first();
             
             if (!$setting) {
@@ -38,6 +45,8 @@ class SettingsService
      */
     public function set($key, $value, $type = 'string')
     {
+        $this->shopId();
+
         // Handle array/json storage
         $storedValue = $value;
         if (is_array($value) || is_object($value)) {
@@ -54,7 +63,7 @@ class SettingsService
         );
 
         // Clear cache so the next 'get' call fetches fresh data
-        Cache::forget("setting_{$key}");
+        Cache::forget($this->cacheKey($key));
     }
 
     /**
@@ -63,6 +72,8 @@ class SettingsService
      */
     public function setEncrypted($key, $value): void
     {
+        $this->shopId();
+
         if ($value === null || $value === '') {
             Setting::where('key', $key)->delete();
         } else {
@@ -72,7 +83,7 @@ class SettingsService
             );
         }
 
-        Cache::forget("setting_{$key}");
+        Cache::forget($this->cacheKey($key));
     }
 
     /**
@@ -80,6 +91,8 @@ class SettingsService
      */
     public function getEncrypted($key, $default = null)
     {
+        $this->shopId();
+
         $setting = Setting::where('key', $key)->first();
 
         if (! $setting || $setting->value === null || $setting->value === '') {
@@ -94,5 +107,16 @@ class SettingsService
 
             return $default;
         }
+    }
+
+    private function shopId(): int
+    {
+        return Shop::currentId()
+            ?? throw new LogicException('Settings need a current shop; wrap console code in CurrentShop::run().');
+    }
+
+    private function cacheKey(string $key): string
+    {
+        return "shop_{$this->shopId()}_setting_{$key}";
     }
 }

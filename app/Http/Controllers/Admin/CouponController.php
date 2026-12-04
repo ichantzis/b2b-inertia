@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Coupon;
+use App\Models\Shop;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class CouponController extends Controller
@@ -24,7 +26,7 @@ class CouponController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'code' => 'required|string|unique:coupons|uppercase',
+            'code' => ['required', 'string', Rule::unique('coupons')->where('shop_id', Shop::currentId()), 'uppercase'],
             'type' => 'required|in:fixed,percent',
             'value' => 'required|numeric|min:0',
             'usage_limit' => 'nullable|integer|min:1',

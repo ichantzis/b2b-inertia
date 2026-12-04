@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Tenancy\BelongsToShop;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory; // Assuming you might use factories
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Prunable;
 
 class Order extends Model
 {
+    use BelongsToShop;
     use HasFactory; // Good practice
     use Prunable;
 
@@ -114,7 +116,8 @@ class Order extends Model
                 $candidate .= self::ORDER_NUMBER_ALPHABET[random_int(0, $maxIndex)];
             }
 
-            if (! static::where('order_number', $candidate)->exists()) {
+            // Unique across all shops (one index), so check every shop's orders.
+            if (! static::acrossShops()->where('order_number', $candidate)->exists()) {
                 return $candidate;
             }
         }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Shop;
 use App\Models\User;
 use App\Models\PricingTier; // Προσθήκη του μοντέλου
 use App\Mail\WelcomeUser;
@@ -96,12 +97,12 @@ class UserController extends Controller
         // 1. Validation 
         $validatedData = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->where('shop_id', Shop::currentId())],
             'password' => ['required','confirmed', PasswordRules::defaults()],
             'role' => ['required', Rule::in(config('app.user_roles', ['user', 'admin']))],
-            
+
             // Επικύρωση για το Pricing Tier
-            'pricing_tier_id' => 'nullable|exists:pricing_tiers,id',
+            'pricing_tier_id' => ['nullable', Rule::exists('pricing_tiers', 'id')->where('shop_id', Shop::currentId())],
 
             // Contact & Address
             'phone' => 'nullable|string|max:30',
@@ -190,12 +191,12 @@ class UserController extends Controller
     {
         $validatedData = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->where('shop_id', Shop::currentId())->ignore($user->id)],
             'password' => ['nullable', 'confirmed', PasswordRules::defaults()],
             'role' => ['required', Rule::in(config('app.user_roles', ['user', 'admin']))],
-            
+
             // Επικύρωση για το Pricing Tier
-            'pricing_tier_id' => 'nullable|exists:pricing_tiers,id',
+            'pricing_tier_id' => ['nullable', Rule::exists('pricing_tiers', 'id')->where('shop_id', Shop::currentId())],
 
             // Contact & Address
             'phone' => 'nullable|string|max:30',

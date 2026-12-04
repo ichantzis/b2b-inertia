@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Tenancy\BelongsToShop;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\URL;
 
 class NewsletterSubscriber extends Model
 {
+    use BelongsToShop;
     use Prunable;
 
     public const STATUS_PENDING = 'pending';

@@ -51,7 +51,7 @@ Browsing routes take a catch-all `{filters?}` (`->where('filters', '.*')`), e.g.
 Every page gets `auth.user`, `flash.success|error`, `cartCount`/`cartItemsPreview` (from static `CartController::getSharedCartData()`), Ziggy routes, and `global_data` (categories + lists for menus, cached 1h under `global_menu_data` — forget this key when categories/lists change).
 
 ### Settings
-`app/Services/SettingsService.php` is a key/value store over the `settings` table with typed casting (`string|boolean|json|integer`) and per-key cache (`setting_{key}`); `set()` clears the cache. Homepage hero/featured/editor content, `pricing_config`, `require_login_for_prices`, `allow_public_registration`, `admin_notification_email` etc. live here. The homepage is a closure in `routes/web.php` that reads these with defaults.
+`app/Services/SettingsService.php` is a key/value store over the `settings` table with typed casting (`string|boolean|json|integer`) and per-key cache (`shop_{id}_setting_{key}`); `set()` clears the cache. Settings are per shop (see Multi-shop) and the service throws without a current shop. Homepage hero/featured/editor content, `pricing_config`, `require_login_for_prices`, `allow_public_registration`, `admin_notification_email` etc. live here. The homepage is a closure in `routes/web.php` that reads these with defaults.
 
 ### Pricing & cart
 - Base price matrix comes from the `pricing_config` setting (edited in `dashboard/settings/Pricing.vue` / `PricingListEditor.vue`) and is consumed client-side by `ArtworkCustomizer.vue`.
@@ -71,6 +71,16 @@ Every page gets `auth.user`, `flash.success|error`, `cartCount`/`cartItemsPrevie
 - `newsletter_subscribers.status` is `pending|subscribed|unsubscribed`; only confirmed rows count. Confirm/unsubscribe links are signed URLs (`NewsletterSubscriber::confirmUrl()` expires in 7 days, `unsubscribeUrl()` never), validated in the controller and rendered by `pages/newsletter/Status.vue`. Signed URLs break if `APP_URL`/scheme don't match the request (configure trusted proxies).
 - Admin is notified (`admin_notification_email`) on confirmation, not on sign-up. Admin list/export at `dashboard.newsletter.*` (`Admin\NewsletterSubscriberController`, `app/Exports/NewsletterSubscribersExport.php`, CSV/XLSX incl. per-row unsubscribe URL).
 - Unconfirmed rows older than 30 days are deleted by the scheduled `model:prune` (`NewsletterSubscriber::prunable`).
+
+### Multi-shop (one database, `shop_id`)
+The site is becoming a platform of white-label retail shops on their own domains; the original site is **shop 1** (`Shop::DEFAULT_ID`). Only the foundation exists so far (no shop admin roles, branding or shop creation yet).
+- `shops` + `shop_domains` (domain stored lowercase without `www.`, `ShopDomain::normalize()`). `App\Http\Middleware\ResolveShop` runs first in the `web` group and picks the shop from the request host; an unknown host uses `config('shops.fallback_id')` (`SHOP_FALLBACK_ID`, 1 locally and in production while there is one shop) or 404s.
+- `App\Tenancy\CurrentShop` (scoped singleton; `Shop::current()` / `Shop::currentId()`) holds the shop of the request or job. `set()` also sets `app.name`, `mail.from.*` (shop columns, null = `.env`), a hidden Context `shop_id` (so queued jobs run as that shop via `Context::hydrated` in `AppServiceProvider`), and in console the root URL.
+- **Shop-specific tables** carry `shop_id`: users, orders, order_items, carts, cart_items, coupons, settings, pricing_tiers, newsletter_subscribers. Their models use `App\Tenancy\BelongsToShop` (global scope `shop`, `shop_id` filled on create, `Model::acrossShops()` to see every shop). Any new shop-specific table/model must do the same. Emails, setting keys and coupon codes are unique per shop; `orders.order_number` is unique across shops.
+- **Shared catalog**: artworks, artists, categories, collections, lists, mockups and their caches (`global_menu_data`, Pictufy caches) have no `shop_id`.
+- Validation rules hit the DB directly and bypass the scope: write `Rule::unique('users')->where('shop_id', Shop::currentId())` / `Rule::exists(...)->where(...)` for shop tables.
+- Without a current shop, querying a shop model throws in a web request and is **unscoped** in the console (so `model:prune` covers all shops); creating one throws. Console code, seeders and tinker that touch shop data use `app(CurrentShop::class)->run(Shop::find(1), fn () => ...)`.
+- Tests (`RefreshDatabase`) run as shop 1 (`tests/TestCase.php`); `tests/Feature/ShopIsolationTest.php` covers cross-shop isolation. Use absolute URLs when a test requests more than one shop's host.
 
 ### Access control
 `admin` middleware (`AdminMiddleware`) uses `User::isAdmin()`; all `/dashboard/*` routes are `auth + verified + admin` and named `dashboard.*`. Registration may be gated by the `allow_public_registration` setting, with `AccessRequestController` as the alternative.

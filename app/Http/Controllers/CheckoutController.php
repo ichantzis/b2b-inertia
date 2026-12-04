@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Coupon;
 use App\Models\NewsletterSubscriber;
+use App\Models\Shop;
 use App\Services\NewsletterService;
 use App\Services\OrderPaymentService;
 use App\Services\StripeService;
@@ -128,7 +129,7 @@ class CheckoutController extends Controller
 
             'paymentMethod' => ['required', 'string', Rule::in($this->stripe->enabledPaymentMethods())],
             'notes' => 'nullable|string|max:1000',
-            'coupon_code' => 'nullable|exists:coupons,code',
+            'coupon_code' => ['nullable', Rule::exists('coupons', 'code')->where('shop_id', Shop::currentId())],
             'subscribeNewsletter' => 'nullable|boolean',
         ];
 

@@ -4,10 +4,18 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use App\Models\Setting;
+use App\Models\Shop;
+use App\Tenancy\CurrentShop;
 
 class SettingsSeeder extends Seeder
 {
-    public function run(): void
+    /** Settings belong to a shop: seed the original shop's defaults. */
+    public function run(CurrentShop $currentShop): void
+    {
+        $currentShop->run(Shop::findOrFail(Shop::DEFAULT_ID), fn () => $this->seedSettings());
+    }
+
+    private function seedSettings(): void
     {
         // helper function to calculate oil price (10% increase, ceiled)
         $addOilPrice = function ($items) {
