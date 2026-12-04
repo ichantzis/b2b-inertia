@@ -17,12 +17,26 @@ use Throwable;
 /**
  * Creates retail shops and invites their admins (Dashboard > Shops, platform admins only).
  *
- * A new shop gets its primary domain, a copy of the platform's retail price list, its admin
- * notification email and an admin account; the admin sets a password from an emailed link
+ * A new shop gets its primary domain, a copy of the platform's retail price list and homepage
+ * content, its admin notification email and an admin account; the admin sets a password from an emailed link
  * on the shop's own domain. The domain itself is added by hand in hPanel.
  */
 class ShopProvisioner
 {
+    /**
+     * Settings > Homepage Design (Admin\SettingsController::homepage): copied from the platform
+     * into a new shop. Images are shared by path; uploads never delete the previous file.
+     */
+    public const HOMEPAGE_KEYS = [
+        'hero_title', 'hero_subtitle',
+        'hero_button1_text', 'hero_button1_link', 'hero_button2_text', 'hero_button2_link',
+        'hero_image', 'hero_mobile_image',
+        'col1_title', 'col1_link', 'col1_image',
+        'col2_title', 'col2_link', 'col2_image',
+        'col3_title', 'col3_link', 'col3_image',
+        'editor_title', 'editor_description', 'editor_button_text', 'editor_button_link', 'editor_image',
+    ];
+
     public function __construct(
         private CurrentShop $currentShop,
         private SettingsService $settings,
@@ -36,18 +50,26 @@ class ShopProvisioner
      */
     public function create(array $data): array
     {
-        $pricing = $this->currentShop->run(
-            Shop::findOrFail(Shop::DEFAULT_ID),
-            fn () => $this->settings->get('pricing_config', []),
-        );
+        // The platform's prices and homepage are the new shop's starting point (a one-time copy).
+        [$pricing, $homepage] = $this->currentShop->run(Shop::findOrFail(Shop::DEFAULT_ID), fn () => [
+            $this->settings->get('pricing_config', []),
+            collect(self::HOMEPAGE_KEYS)
+                ->mapWithKeys(fn (string $key) => [$key => $this->settings->get($key)])
+                ->filter(fn ($value) => $value !== null && $value !== '')
+                ->all(),
+        ]);
 
-        [$shop, $admin] = DB::transaction(function () use ($data, $pricing) {
+        [$shop, $admin] = DB::transaction(function () use ($data, $pricing, $homepage) {
             $shop = Shop::create(['name' => $data['name'], 'is_active' => true]);
             $shop->domains()->create(['domain' => $data['domain'], 'is_primary' => true]);
 
-            $admin = $this->currentShop->run($shop, function () use ($data, $pricing) {
+            $admin = $this->currentShop->run($shop, function () use ($data, $pricing, $homepage) {
                 $this->settings->set('admin_notification_email', $data['admin_email']);
                 $this->settings->set('pricing_config', $pricing ?: [], 'json');
+
+                foreach ($homepage as $key => $value) {
+                    $this->settings->set($key, $value);
+                }
                 $this->settings->set('allow_public_registration', (bool) ($data['allow_public_registration'] ?? true), 'boolean');
                 $this->settings->set('require_login_for_prices', (bool) ($data['require_login_for_prices'] ?? false), 'boolean');
 

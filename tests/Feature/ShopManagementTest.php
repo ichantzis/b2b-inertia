@@ -171,6 +171,43 @@ class ShopManagementTest extends TestCase
         $this->as($this->shop1, fn () => $this->assertSame($envName, config('mail.from.name')));
     }
 
+    public function test_a_new_shop_starts_with_a_copy_of_the_platform_homepage(): void
+    {
+        $homepage = [
+            'hero_title' => 'NEW ARRIVALS',
+            'hero_image' => '/storage/hero/platform-hero.png',
+            'col1_title' => 'JAPANESE DESIGN',
+            'col1_image' => '/storage/featured_columns/platform-col1.png',
+            'editor_image' => '/storage/editor_pick/platform-editor.png',
+        ];
+        $settings = app(SettingsService::class);
+        foreach ($homepage as $key => $value) {
+            $settings->set($key, $value);
+        }
+        $settings->forget('col2_title'); // not set on the platform: stays unset in the new shop
+
+        $shop = $this->createShop();
+
+        $this->as($shop, function () use ($homepage, $shop) {
+            foreach ($homepage as $key => $value) {
+                $this->assertSame($value, app(SettingsService::class)->get($key), $key);
+            }
+            $this->assertDatabaseMissing('settings', ['shop_id' => $shop->id, 'key' => 'col2_title']);
+        });
+
+        $this->get('http://newshop.test/')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Welcome')
+                ->where('heroSettings.title', 'NEW ARRIVALS')
+                ->where('featuredColumns.col1.image', '/storage/featured_columns/platform-col1.png')
+                ->where('editorSettings.image', '/storage/editor_pick/platform-editor.png'));
+
+        // A one-time copy: later platform edits don't reach the shop.
+        $this->as($this->shop1, fn () => app(SettingsService::class)->set('hero_title', 'WINTER SALE'));
+        $this->as($shop, fn () => $this->assertSame('NEW ARRIVALS', app(SettingsService::class)->get('hero_title')));
+    }
+
     public function test_domain_must_be_valid_and_not_used_by_any_shop(): void
     {
         $this->shop('Other', 'taken.test');
