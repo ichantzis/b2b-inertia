@@ -29,6 +29,19 @@ defineProps({
         type: Array,
         required: true,
     },
+    // Per shop (App\Services\HomepageSections): an empty list hides its section.
+    trustIcons: {
+        type: Array,
+        default: () => [],
+    },
+    clients: {
+        type: Object,
+        default: () => ({ title: null, items: [] }),
+    },
+    listsTitle: {
+        type: String,
+        default: null,
+    },
 });
 
 const features = [
@@ -262,24 +275,14 @@ onMounted(() => {
     </section> -->
 
     <!-- Trust Icons Section -->
-    <section class="trust-icons-section py-12 bg-white border-y border-gray-200">
+    <section v-if="trustIcons.length" class="trust-icons-section py-12 bg-white border-y border-gray-200">
         <div class="max-w-7xl mx-auto px-4 text-center">
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
-                <div class="icon-box">
-                    <img src="/images/trust_icons/pinakothiki_Secure%20Payments.webp?v=2" alt="Secure Payments" loading="lazy" />
-                    <p class="font-semibold uppercase text-sm">Secure Payments</p>
-                </div>
-                <div class="icon-box">
-                    <img src="/images/trust_icons/pinakothiki_Unique%20Handcrafted%20Artwork.webp?v=2" alt="Unique Handcrafted Artwork" loading="lazy" />
-                    <p class="font-semibold uppercase text-sm">Unique Handcrafted Artwork</p>
-                </div>
-                <div class="icon-box">
-                    <img src="/images/trust_icons/pinakothiki_Made%20in%20Greece.webp?v=2" alt="Made in Greece" loading="lazy" />
-                    <p class="font-semibold uppercase text-sm">Made in Greece</p>
-                </div>
-                <div class="icon-box">
-                    <img src="/images/trust_icons/pinakothiki_Free%20Shipping.webp?v=2" alt="Free Shipping" loading="lazy" />
-                    <p class="font-semibold uppercase text-sm">Free Shipping</p>
+            <!-- Flex instead of a grid, so 3 or 5 icons stay centred: 2 per row on mobile, 4 from md. -->
+            <div class="flex flex-wrap justify-center gap-8">
+                <div v-for="(icon, index) in trustIcons" :key="index"
+                    class="icon-box w-[calc(50%-1rem)] md:w-[calc(25%-1.5rem)]">
+                    <img :src="icon.image" :alt="icon.text" loading="lazy" />
+                    <p class="font-semibold uppercase text-sm">{{ icon.text }}</p>
                 </div>
             </div>
         </div>
@@ -309,8 +312,8 @@ onMounted(() => {
     <!-- Curated Lists Section -->
     <section class="py-32 px-4 md:px-8 bg-white border-t border-gray-100">
         <div class="max-w-7xl mx-auto">
-            <h2 class="text-3xl md:text-4xl mb-12 text-center tracking-widest uppercase text-gray-900">
-                Curated by Art Collectors
+            <h2 v-if="listsTitle" class="text-3xl md:text-4xl mb-12 text-center tracking-widest uppercase text-gray-900">
+                {{ listsTitle }}
             </h2>
 
             <!-- Grid 3 στηλών (Αυξήσαμε το gap σε 8 για να "αναπνέουν" τα κείμενα κάτω από τις εικόνες) -->
@@ -399,30 +402,20 @@ onMounted(() => {
     </section>
 
    <!-- Clients and Projects Section -->
-    <section class="clients-section py-16">
+    <section v-if="clients.items?.length" class="clients-section py-16">
         <div class="max-w-7xl mx-auto px-4">
-            <h2 class="text-3xl text-center mb-12 tracking-widest">Clients and Projects</h2>
+            <h2 v-if="clients.title" class="text-3xl text-center mb-12 tracking-widest">{{ clients.title }}</h2>
             <div
                 class="flex flex-wrap justify-center items-center gap-12 grayscale opacity-60 hover:grayscale-0 hover:opacity-100 transition-all">
-                
-                <!-- Λογότυπο 1: Προσθήκη προστασίας δεξιού κλικ και drag -->
-                <img src="/images/clients/hilton.png" alt="Hilton" 
-                     class="h-12 select-none" 
-                     @contextmenu.prevent 
-                     draggable="false" />
-                
-                <!-- Λογότυπο 2: Προσθήκη προστασίας δεξιού κλικ και drag -->
-                <img src="/images/clients/the-royal-senses.png" alt="The Royal Senses" 
-                     class="h-12 select-none" 
-                     @contextmenu.prevent 
-                     draggable="false" />
-                
-                <!-- Λογότυπο 3: Προσθήκη προστασίας δεξιού κλικ και drag -->
-                <img src="/images/clients/kakkos-bay.png" alt="Kakkos Bay" 
-                     class="h-12 select-none" 
-                     @contextmenu.prevent 
-                     draggable="false" />
-            
+                <template v-for="(client, index) in clients.items" :key="index">
+                    <!-- Προστασία δεξιού κλικ και drag στα λογότυπα -->
+                    <a v-if="client.url" :href="client.url" target="_blank" rel="noopener noreferrer">
+                        <img :src="client.image" :alt="client.name" class="h-12 select-none"
+                            @contextmenu.prevent draggable="false" />
+                    </a>
+                    <img v-else :src="client.image" :alt="client.name" class="h-12 select-none"
+                        @contextmenu.prevent draggable="false" />
+                </template>
             </div>
         </div>
     </section>

@@ -89,7 +89,8 @@ const submit = () => form.post(route('dashboard.shops.store'));
                             <ul class="text-sm space-y-2 list-disc pl-5">
                                 <li>The whole catalog, shared with every shop.</li>
                                 <li>A copy of your retail price list. The shop changes its prices in Settings &gt; Pricing.</li>
-                                <li>A copy of your homepage (hero, featured tiles, editor's pick), which they change in Settings &gt; Homepage Design.</li>
+                                <li>A copy of your homepage (hero, featured tiles, editor's pick and trust icons), which they change in Settings &gt; Homepage Design.</li>
+                                <li>Not your client logos: that section stays hidden until they add their own.</li>
                                 <li>No logo, colours or contact details: the shop name is shown until they add them in Settings &gt; Branding.</li>
                                 <li>Template About and policy pages, filled with the legal details they enter in Branding.</li>
                                 <li>Bank transfer as the payment method; Stripe once they add their keys.</li>

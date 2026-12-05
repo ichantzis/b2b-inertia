@@ -26,6 +26,9 @@ class ShopProvisioner
     /**
      * Settings > Homepage Design (Admin\SettingsController::homepage): copied from the platform
      * into a new shop. Images are shared by path; uploads never delete the previous file.
+     *
+     * Not copied: the client logos (the platform's own clients, not the new shop's) and the
+     * curated lists heading (the platform's wording); a new shop gets the code defaults.
      */
     public const HOMEPAGE_KEYS = [
         'hero_title', 'hero_subtitle',
@@ -35,6 +38,7 @@ class ShopProvisioner
         'col2_title', 'col2_link', 'col2_image',
         'col3_title', 'col3_link', 'col3_image',
         'editor_title', 'editor_description', 'editor_button_text', 'editor_button_link', 'editor_image',
+        HomepageSections::TRUST_ICONS, HomepageSections::CLIENTS_TITLE,
     ];
 
     public function __construct(

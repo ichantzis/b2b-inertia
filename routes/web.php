@@ -12,6 +12,7 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\Admin\BrandingController;
+use App\Http\Controllers\Admin\HomepageSectionsController;
 use App\Http\Controllers\Admin\OrderProductionController;
 use App\Http\Controllers\Admin\ProductionOrderController;
 use App\Http\Controllers\Admin\ProductionSettingsController;
@@ -26,13 +27,14 @@ use App\Http\Controllers\MockupController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\Admin\NewsletterSubscriberController;
 // -----------------------
+use App\Services\HomepageSections;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 // --- Homepage ---
 // You can keep this closure or move it to HomeController
-Route::get('/', function (SettingsService $settingsService) {
+Route::get('/', function (SettingsService $settingsService, HomepageSections $sections) {
     // Fetch generic lists for homepage (e.g., 'best-sellers') or just pass empty
     // If you need specific lists for the homepage slider, fetch them here using Models.
     $curatedLists = \App\Models\ArtworkList::orderBy('sort_order')->orderByDesc('last_change')->get();
@@ -74,6 +76,8 @@ Route::get('/', function (SettingsService $settingsService) {
             'button_link' => $settingsService->get('editor_button_link', '/artworks'),
             'image'       => $settingsService->get('editor_image', null), // Προαιρετικά, μπορείς να βάλεις ένα placeholder image link εδώ
         ],
+        // Trust icons, client logos and the curated lists heading (per shop).
+        ...$sections->forHomepage(),
     ]);
 })->name('welcome');
 
@@ -223,6 +227,8 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('dashboard')->name('das
         // GET Routes για τις 3 νέες σελίδες ρυθμίσεων
         Route::get('/general', [App\Http\Controllers\Admin\SettingsController::class, 'general'])->name('general');
         Route::get('/homepage', [App\Http\Controllers\Admin\SettingsController::class, 'homepage'])->name('homepage');
+        Route::post('/homepage/trust-icons', [HomepageSectionsController::class, 'updateTrustIcons'])->name('homepage.trust-icons');
+        Route::post('/homepage/clients', [HomepageSectionsController::class, 'updateClients'])->name('homepage.clients');
         Route::get('/pricing', [App\Http\Controllers\Admin\SettingsController::class, 'pricing'])->name('pricing');
         Route::get('/branding', [BrandingController::class, 'edit'])->name('branding');
         Route::post('/branding', [BrandingController::class, 'update'])->name('branding.update');

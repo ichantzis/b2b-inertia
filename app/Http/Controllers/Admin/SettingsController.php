@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\StripeWebhookController;
 use App\Models\Shop;
+use App\Services\HomepageSections;
 use App\Services\PriceCalculator;
 use App\Services\ProductionService;
 use App\Services\SettingsService;
@@ -93,9 +94,19 @@ class SettingsController extends Controller
         ]);
     }
 
-    public function homepage()
+    public function homepage(HomepageSections $sections)
     {
         return Inertia::render('dashboard/settings/Homepage', [
+            // Trust icons, client logos and headings (saved by Admin\HomepageSectionsController).
+            'sections' => [
+                'trustIcons' => $sections->trustIcons(),
+                'clientLogos' => $sections->clientLogos(),
+                'clientsTitle' => $sections->clientsTitle(),
+                'listsTitle' => $sections->listsTitle(),
+                'iconLibrary' => HomepageSections::iconLibrary(),
+                'maxTrustIcons' => HomepageSections::MAX_TRUST_ICONS,
+                'maxClientLogos' => HomepageSections::MAX_CLIENT_LOGOS,
+            ],
             'settings' => [
                 // ΝΕΑ ΠΕΔΙΑ: Hero Banner Configuration
                 'hero_title' => $this->settings->get('hero_title', ''),
@@ -295,6 +306,8 @@ class SettingsController extends Controller
             'editor_button_text' => 'nullable|string|max:50',
             'editor_button_link' => 'nullable|string|max:255',
             'editor_image'       => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
+            // Heading above the curated lists (empty hides it).
+            HomepageSections::LISTS_TITLE => 'nullable|string|max:100',
         ]);
 
         // SORTING LOGIC: Only run if pricing_config is being updated

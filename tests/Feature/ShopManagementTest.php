@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Shop;
 use App\Models\ShopDomain;
 use App\Models\User;
+use App\Services\HomepageSections;
 use App\Services\SettingsService;
 use App\Tenancy\CurrentShop;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -206,6 +207,31 @@ class ShopManagementTest extends TestCase
         // A one-time copy: later platform edits don't reach the shop.
         $this->as($this->shop1, fn () => app(SettingsService::class)->set('hero_title', 'WINTER SALE'));
         $this->as($shop, fn () => $this->assertSame('NEW ARRIVALS', app(SettingsService::class)->get('hero_title')));
+    }
+
+    public function test_a_new_shop_gets_the_platform_trust_icons_but_not_its_client_logos(): void
+    {
+        $icons = [
+            ['image' => '/storage/homepage/1/trust-abc.png', 'text' => 'Χειροποίητο'],
+            HomepageSections::defaultTrustIcons()[2],
+        ];
+        app(HomepageSections::class)->saveTrustIcons($icons);
+
+        // The platform's own homepage (client logos and heading seeded by the migration).
+        $this->get(self::SHOP1 . '/')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('clients.items.0.name', 'Hilton')
+                ->where('listsTitle', 'Curated by Art Collectors'));
+
+        $this->createShop();
+
+        $this->get('http://newshop.test/')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Welcome')
+                ->where('trustIcons', $icons)
+                ->where('clients', ['title' => 'Clients and Projects', 'items' => []])
+                ->where('listsTitle', 'Curated Collections'));
     }
 
     public function test_domain_must_be_valid_and_not_used_by_any_shop(): void

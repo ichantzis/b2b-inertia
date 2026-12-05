@@ -291,13 +291,114 @@
                     </div>
                 </template>
             </Card>
+
+            <!-- Trust Icons Card -->
+            <Card class="lg:col-span-2 overflow-hidden border border-gray-200 shadow-sm mt-6">
+                <template #title>
+                    <div class="flex items-center gap-2 pb-2 border-b border-gray-100">
+                        <i class="pi pi-verified text-xl text-primary"></i>
+                        <span class="font-bold text-gray-800">Trust Icons</span>
+                    </div>
+                </template>
+                <template #subtitle>
+                    The strip of icons under the featured columns. Square images (PNG, JPG or WebP, up to 1 MB) look best.
+                </template>
+                <template #content>
+                    <HomepageItemsEditor v-model="trustForm.items" :max="sections.maxTrustIcons" :errors="trustForm.errors"
+                        :library="sections.iconLibrary" :blank="{ text: '' }" add-label="Add icon" class="mt-4">
+                        <template #default="{ item, index, error }">
+                            <label :for="`trust_text_${index}`" class="block text-xs font-medium text-gray-600">Text</label>
+                            <InputText :id="`trust_text_${index}`" v-model="item.text" class="w-full p-inputtext-sm"
+                                maxlength="60" :invalid="!!error('text')" />
+                            <Message v-if="error('text')" severity="error" size="small" variant="simple">{{ error('text') }}</Message>
+                        </template>
+                    </HomepageItemsEditor>
+                </template>
+                <template #footer>
+                    <div class="flex justify-end pt-4 border-t border-gray-100">
+                        <Button label="Save Trust Icons" icon="pi pi-save" size="small" :loading="trustForm.processing"
+                            @click="submitTrustIcons" />
+                    </div>
+                </template>
+            </Card>
+
+            <!-- Curated Lists Heading Card -->
+            <Card class="lg:col-span-2 overflow-hidden border border-gray-200 shadow-sm mt-6">
+                <template #title>
+                    <div class="flex items-center gap-2 pb-2 border-b border-gray-100">
+                        <i class="pi pi-list text-xl text-primary"></i>
+                        <span class="font-bold text-gray-800">Curated Lists</span>
+                    </div>
+                </template>
+                <template #content>
+                    <div class="field mt-4 max-w-xl">
+                        <label for="lists_title" class="block font-medium mb-1 text-sm text-gray-700">Heading</label>
+                        <InputText id="lists_title" v-model="listsForm.lists_title" class="w-full p-inputtext-sm"
+                            maxlength="100" :invalid="!!listsForm.errors.lists_title" />
+                        <small class="text-gray-500 mt-1 block">Shown above the curated lists. Leave empty for no heading.</small>
+                        <Message v-if="listsForm.errors.lists_title" severity="error" size="small" variant="simple">{{ listsForm.errors.lists_title }}</Message>
+                    </div>
+                </template>
+                <template #footer>
+                    <div class="flex justify-end pt-4 border-t border-gray-100">
+                        <Button label="Save Heading" icon="pi pi-save" size="small" :loading="listsForm.processing"
+                            @click="submitListsTitle" />
+                    </div>
+                </template>
+            </Card>
+
+            <!-- Clients and Projects Card -->
+            <Card class="lg:col-span-2 overflow-hidden border border-gray-200 shadow-sm mt-6">
+                <template #title>
+                    <div class="flex items-center gap-2 pb-2 border-b border-gray-100">
+                        <i class="pi pi-briefcase text-xl text-primary"></i>
+                        <span class="font-bold text-gray-800">Clients and Projects</span>
+                    </div>
+                </template>
+                <template #subtitle>
+                    Logos of your clients, near the bottom of the homepage (shown in grey, in colour on hover).
+                    Wide PNG or WebP logos with a transparent background look best.
+                </template>
+                <template #content>
+                    <div class="field mt-4 mb-4 max-w-xl">
+                        <label for="clients_title" class="block font-medium mb-1 text-sm text-gray-700">Section title</label>
+                        <InputText id="clients_title" v-model="clientsForm.title" class="w-full p-inputtext-sm"
+                            maxlength="100" :invalid="!!clientsForm.errors.title" />
+                        <Message v-if="clientsForm.errors.title" severity="error" size="small" variant="simple">{{ clientsForm.errors.title }}</Message>
+                    </div>
+                    <HomepageItemsEditor v-model="clientsForm.items" :max="sections.maxClientLogos" :errors="clientsForm.errors"
+                        :blank="{ name: '', url: '' }" add-label="Add logo" image-class="h-16 w-32">
+                        <template #default="{ item, index, error }">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div>
+                                    <label :for="`client_name_${index}`" class="block text-xs font-medium text-gray-600">Client name</label>
+                                    <InputText :id="`client_name_${index}`" v-model="item.name" class="w-full p-inputtext-sm"
+                                        maxlength="100" :invalid="!!error('name')" />
+                                    <Message v-if="error('name')" severity="error" size="small" variant="simple">{{ error('name') }}</Message>
+                                </div>
+                                <div>
+                                    <label :for="`client_url_${index}`" class="block text-xs font-medium text-gray-600">Link (optional)</label>
+                                    <InputText :id="`client_url_${index}`" v-model="item.url" class="w-full p-inputtext-sm"
+                                        placeholder="https://" :invalid="!!error('url')" />
+                                    <Message v-if="error('url')" severity="error" size="small" variant="simple">{{ error('url') }}</Message>
+                                </div>
+                            </div>
+                        </template>
+                    </HomepageItemsEditor>
+                </template>
+                <template #footer>
+                    <div class="flex justify-end pt-4 border-t border-gray-100">
+                        <Button label="Save Clients" icon="pi pi-save" size="small" :loading="clientsForm.processing"
+                            @click="submitClients" />
+                    </div>
+                </template>
+            </Card>
         </div>
     </Container>
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue';
-import { useForm, router } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { Head as InertiaHead } from '@inertiajs/vue3';
 import Card from 'primevue/card';
@@ -306,13 +407,16 @@ import Button from 'primevue/button';
 import { useToast } from 'primevue/usetoast';
 import Container from '@/components/Container.vue';
 import PageTitleSection from '@/components/PageTitleSection.vue';
+import HomepageItemsEditor from '@/components/dashboard/HomepageItemsEditor.vue';
 
 defineOptions({
     layout: AdminLayout
 });
 
 const props = defineProps({
-    settings: Object
+    settings: Object,
+    // Trust icons, client logos, headings (App\Services\HomepageSections).
+    sections: Object,
 });
 
 const toast = useToast();
@@ -414,6 +518,55 @@ const submitEditorSettings = () => {
             editorForm.editor_image = null;
             toast.add({ severity: 'success', summary: 'Saved', detail: 'Editor section updated.', life: 3000 });
         }
+    });
+};
+
+// ----------------------------------------------------------------
+// Trust icons, client logos (HomepageItemsEditor rows) and the lists heading
+// ----------------------------------------------------------------
+
+/** Editor rows from stored items. */
+const toRows = (stored) => (stored || []).map((item) => ({ ...item, upload: null, preview: null, uid: Math.random() }));
+
+/** Only what the server reads: the row key and the preview stay here. */
+const toPayload = (rows, fields) => rows.map((row) => Object.fromEntries(
+    ['image', 'upload', ...fields].map((field) => [field, row[field] ?? null]),
+));
+
+const trustForm = useForm({ items: toRows(props.sections.trustIcons) });
+
+const submitTrustIcons = () => {
+    trustForm
+        .transform((data) => ({ items: toPayload(data.items, ['text']) }))
+        .post(route('dashboard.settings.homepage.trust-icons'), {
+            preserveScroll: true,
+            forceFormData: true,
+            // Show what was stored (uploads now have their /storage path).
+            onSuccess: () => { trustForm.items = toRows(props.sections.trustIcons); },
+        });
+};
+
+const clientsForm = useForm({
+    title: props.sections.clientsTitle || '',
+    items: toRows(props.sections.clientLogos),
+});
+
+const submitClients = () => {
+    clientsForm
+        .transform((data) => ({ title: data.title, items: toPayload(data.items, ['name', 'url']) }))
+        .post(route('dashboard.settings.homepage.clients'), {
+            preserveScroll: true,
+            forceFormData: true,
+            onSuccess: () => { clientsForm.items = toRows(props.sections.clientLogos); },
+        });
+};
+
+const listsForm = useForm({ lists_title: props.sections.listsTitle || '' });
+
+const submitListsTitle = () => {
+    listsForm.post(route('dashboard.settings.update'), {
+        preserveScroll: true,
+        onSuccess: () => toast.add({ severity: 'success', summary: 'Saved', detail: 'Heading saved.', life: 3000 }),
     });
 };
 
