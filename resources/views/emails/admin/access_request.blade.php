@@ -130,7 +130,11 @@
 
         <div class="content">
             <div class="alert-box">
+                @if($b2b)
                 A guest has requested access to the B2B portal.
+                @else
+                A visitor has asked for an account on {{ $brand['name'] }}.
+                @endif
             </div>
 
             <div class="info-grid">

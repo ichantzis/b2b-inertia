@@ -46,7 +46,7 @@
             </template>
             <template #footer>
                 <div class="flex justify-end">
-                    <Button label="Save Prices" icon="pi pi-save" severity="success" size="small"
+                    <Button label="Save Prices" icon="pi pi-save" size="small"
                         :loading="form.processing" @click="submit" />
                 </div>
             </template>

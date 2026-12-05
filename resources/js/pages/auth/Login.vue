@@ -1,13 +1,12 @@
 <script setup>
 import { ref, useTemplateRef, onMounted } from 'vue';
-import { useForm, usePage } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import GuestLayout from '@/layouts/GuestLayout.vue';
 import Dialog from 'primevue/dialog';
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
 import Select from 'primevue/select';
 import Button from 'primevue/button';
-import { useToast } from 'primevue/usetoast';
 import { useCountries } from '@/composables/useCountries';
 
 defineProps({
@@ -17,13 +16,19 @@ defineProps({
     status: {
         type: String,
     },
+    // The shop's "allow public registration" setting; when off, guests request an account.
+    canRegister: {
+        type: Boolean,
+        default: false,
+    },
+    // The platform's B2B portal: the request asks for company and VAT (optional in retail shops).
+    b2b: {
+        type: Boolean,
+        default: false,
+    },
 });
 
-const page = usePage();
-
 const { countries } = useCountries();
-
-const allowRegistration = page.props.config?.allow_registration;
 
 const emailInput = useTemplateRef('email-input');
 
@@ -121,30 +126,37 @@ onMounted(() => {
                 <Button :loading="form.processing" type="submit" label="Log In" />
             </div>
             <div class="flex justify-end items-center pt-2">
-                <InertiaLink v-if="allowRegistration" :href="route('register')"
-                    class="underline text-muted-color hover:text-color">
-                    Or create an account
-                </InertiaLink>
+                <div v-if="canRegister" class="text-lg text-gray-600">
+                    <span>New customer? </span>
+                    <InertiaLink :href="route('register')" class="underline text-muted-color hover:text-color">
+                        Create an account
+                    </InertiaLink>
+                </div>
 
                 <div v-else class="text-lg text-gray-600">
-                    <span>New B2B Customer? </span>
+                    <span>{{ b2b ? 'New B2B Customer?' : 'New customer?' }} </span>
                     <button type="button" @click="showRequestModal = true"
                         class="underline text-muted-color hover:text-color cursor-pointer">
-                        Request Access
+                        {{ b2b ? 'Request Access' : 'Request an account' }}
                     </button>
                 </div>
 
-                <Dialog v-model:visible="showRequestModal" modal header="Request B2B Access"
+                <Dialog v-model:visible="showRequestModal" modal
+                    :header="b2b ? 'Request B2B Access' : 'Request an account'"
                     :style="{ width: '90vw', maxWidth: '500px' }">
-                    <p class="text-gray-600 mb-4 text-sm">
+                    <p v-if="b2b" class="text-gray-600 mb-4 text-sm">
                         Please fill in your company details. Our team will review your request and create an account for
                         you.
+                    </p>
+                    <p v-else class="text-gray-600 mb-4 text-sm">
+                        Fill in your details. We will review your request and create an account for you.
                     </p>
 
                     <form @submit.prevent="submitRequest" class="flex flex-col gap-3">
 
                         <div class="flex flex-col gap-1">
-                            <label class="font-medium text-sm">Company Name</label>
+                            <label class="font-medium text-sm">Company Name<span v-if="!b2b"
+                                    class="font-normal text-muted-color"> (optional)</span></label>
                             <InputText v-model="requestForm.company_name" class="w-full"
                                 :class="{ 'p-invalid': requestForm.errors.company_name }" />
                             <small class="text-red-500" v-if="requestForm.errors.company_name">{{
@@ -232,7 +244,8 @@ onMounted(() => {
                         </div>
 
                         <div class="flex flex-col gap-1">
-                            <label class="font-medium text-sm">VAT Number</label>
+                            <label class="font-medium text-sm">VAT Number<span v-if="!b2b"
+                                    class="font-normal text-muted-color"> (optional)</span></label>
                             <InputText v-model="requestForm.vat_number" class="w-full"
                                 :class="{ 'p-invalid': requestForm.errors.vat_number }" />
                             <small class="text-red-500" v-if="requestForm.errors.vat_number">

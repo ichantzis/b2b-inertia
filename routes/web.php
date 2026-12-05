@@ -84,7 +84,9 @@ Route::get('/', function (SettingsService $settingsService, HomepageSections $se
 // --- Static Pages ---
 Route::get('/contact-us', [ContactController::class, 'index'])->name('contact.index');
 Route::post('/contact-us', [ContactController::class, 'store'])->name('contact.store');
-Route::post('/request-access', [AccessRequestController::class, 'store'])->name('access.request');
+Route::post('/request-access', [AccessRequestController::class, 'store'])
+    ->middleware('throttle:5,1') // each request emails the shop admin
+    ->name('access.request');
 
 // --- Newsletter (double opt-in; confirm/unsubscribe links are signed URLs checked in the controller) ---
 Route::post('/newsletter', [NewsletterController::class, 'store'])

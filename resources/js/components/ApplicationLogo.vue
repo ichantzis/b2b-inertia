@@ -1,10 +1,11 @@
 <template>
-    <div class="flex items-center">
+    <div class="flex items-center justify-center">
+        <!-- Only max- limits: keeps the logo's shape and never enlarges a small image -->
         <img
             v-if="shop.logo"
             :src="shop.logo"
             :alt="`${shop.name} logo`"
-            class="h-6 w-auto sm:h-8 md:h-10 lg:h-12 xl:h-14 transition-all duration-200"
+            :class="['block w-auto h-auto', imgClass]"
         />
         <!-- No logo uploaded (Dashboard > Settings > Branding): the shop name instead -->
         <span v-else class="text-lg sm:text-xl md:text-2xl font-semibold tracking-wide uppercase whitespace-nowrap">
@@ -15,6 +16,11 @@
 
 <script setup>
 import { useShop } from '@/composables/useShop';
+
+defineProps({
+    // Size limits of the logo image.
+    imgClass: { type: String, default: 'max-h-14 max-w-80' },
+});
 
 const { shop } = useShop();
 </script>

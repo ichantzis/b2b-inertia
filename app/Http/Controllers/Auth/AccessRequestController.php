@@ -3,19 +3,26 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Mail\AccessRequestNotification;
+use App\Models\Shop;
+use App\Services\SettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\AccessRequestNotification;
-use App\Services\SettingsService;
 
+/**
+ * "Request access" on the login page, offered when public registration is off.
+ * The platform (B2B) needs the company and VAT number; retail shops don't.
+ */
 class AccessRequestController extends Controller
 {
     public function store(Request $request, SettingsService $settings)
     {
+        $business = Shop::currentId() === Shop::DEFAULT_ID ? 'required' : 'nullable';
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'company_name' => 'required|string|max:255',
-            'vat_number' => 'required|string|max:50',
+            'company_name' => "{$business}|string|max:255",
+            'vat_number' => "{$business}|string|max:50",
             'country' => 'required|string|max:2',
             'email' => 'required|email',
             'phone' => 'required|string|max:50',

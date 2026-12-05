@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\CartController; // Import CartController
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\Cart; // Import Cart model
+use App\Models\Shop;
+use App\Services\SettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,11 +29,15 @@ class AuthenticatedSessionController extends Controller
     /**
      * Display the login view.
      */
-    public function create(): Response
+    public function create(SettingsService $settings): Response
     {
         return Inertia::render('auth/Login', [
             'canResetPassword' => Route::has('password.request'),
             'status' => session('status'),
+            // Off: guests ask for an account instead (AccessRequestController).
+            'canRegister' => (bool) $settings->get('allow_public_registration', false),
+            // The platform is a B2B shop: its access requests ask for company and VAT.
+            'b2b' => Shop::currentId() === Shop::DEFAULT_ID,
         ]);
     }
 

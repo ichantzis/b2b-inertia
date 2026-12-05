@@ -423,8 +423,9 @@ onUnmounted(() => {
                         pt:root:class="px-0 py-8 border-0 rounded-none dynamic-bg" pt:button:class="hidden">
                         <!-- Left Side - Hamburger Menu -->
                         <template #start>
-                            <!-- Mobile Hamburger -->
-                            <div class="flex items-center lg:hidden">
+                            <!-- Hamburger while the menu bar is collapsed: keep 1300px in step with
+                                 breakpoint="1300px" in LinksMenuBar.vue -->
+                            <div class="flex items-center min-[1300px]:hidden">
                                 <div class="relative">
                                     <Button severity="secondary" icon="pi pi-bars" pt:icon:class="text-xl" text
                                         @click="mobileMenuOpen = true" />
@@ -434,7 +435,7 @@ onUnmounted(() => {
                                 class="brand-link absolute z-10 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-xl font-normal leading-none text-black no-underline md:text-2xl"
                                 :aria-label="`${shop.name} home`">
                                 <img v-if="shop.header_logo" :src="shop.logo" :alt="shop.name"
-                                    class="block h-8 w-auto max-w-[45vw] object-contain md:h-10" />
+                                    class="block h-10 w-auto max-w-[45vw] object-contain md:h-12 lg:h-14 lg:max-w-52" />
                                 <template v-else>{{ shop.header_text }}</template>
                             </Link>
                         </template>

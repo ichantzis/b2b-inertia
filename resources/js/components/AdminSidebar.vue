@@ -163,7 +163,7 @@ const handleNavigation = () => {
     <div class="admin-sidebar p-4 h-full bg-surface-100 dark:bg-surface-800 flex flex-col shadow-lg">
         <div class="mb-6 text-center">
             <Link :href="route('dashboard.index')" @click="handleNavigation" class="no-underline">
-                <ApplicationLogo class="h-10 sm:h-12 mx-auto" />
+                <ApplicationLogo img-class="max-h-16 max-w-full" />
                 <h1 class="text-lg sm:text-xl font-semibold mt-2 text-primary-500 dark:text-primary-400">Admin Panel</h1>
             </Link>
         </div>
