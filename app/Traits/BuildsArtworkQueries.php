@@ -2,17 +2,72 @@
 
 namespace App\Traits;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use App\Models\Category;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Str;
 
 trait BuildsArtworkQueries
 {
     /**
+     * InnoDB's default FULLTEXT stopwords: they are not indexed, so a required (+) stopword
+     * would make the whole search match nothing.
+     */
+    private static array $searchStopwords = [
+        'a', 'about', 'an', 'are', 'as', 'at', 'be', 'by', 'com', 'de', 'en', 'for', 'from', 'how',
+        'i', 'in', 'is', 'it', 'la', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'was', 'what',
+        'when', 'where', 'who', 'will', 'with', 'und', 'www',
+    ];
+
+    /**
+     * Page size from ?per_page=, clamped so one request can't load the whole catalogue.
+     */
+    protected function perPage(Request $request, int $default = 30): int
+    {
+        return max(1, min(60, $request->integer('per_page', $default)));
+    }
+
+    /**
+     * simplePaginate() in two steps for an Artwork query: the page's ids first, which MySQL reads
+     * from a covering catalogue index (add_sort_keys_to_artworks_table) without touching the rows
+     * it skips, then only those rows. With a sparse filter (one colour) deep in infinite scroll,
+     * a single select * would read every skipped row. Relation queries (collection, list and
+     * artist pages) are small and use simplePaginate() directly.
+     */
+    protected function paginateArtworks(Builder $query, int $perPage): Paginator
+    {
+        $page = Paginator::resolveCurrentPage();
+
+        // One extra id tells whether there is a next page, as simplePaginate() does.
+        $ids = (clone $query)->toBase()
+            ->select('artworks.id')
+            ->offset(($page - 1) * $perPage)
+            ->limit($perPage + 1)
+            ->pluck('id');
+
+        $rows = $ids->isEmpty()
+            ? collect()
+            : $query->getModel()->newQuery()
+                ->with($query->getEagerLoads())
+                ->whereIn('artworks.id', $ids)
+                ->get()
+                ->keyBy('id');
+
+        return new Paginator(
+            $ids->map(fn ($id) => $rows->get($id))->filter()->values(),
+            $perPage,
+            $page,
+            ['path' => Paginator::resolveCurrentPath()]
+        );
+    }
+
+    /**
      * Shared logic to parse URL filters and Request params
      * Applies filters to the Artwork query builder.
      *
-     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @param Builder|Relation $query
      * @param string|null $filters
      * @param Request $request
      * @return void
@@ -73,14 +128,8 @@ trait BuildsArtworkQueries
         // --- B. Apply to Query ---
 
         // Search
-        if ($params['search']) {
-            $term = $params['search'];
-            $query->where(function ($q) use ($term) {
-                $q->where('title', 'LIKE', "%{$term}%")
-                    ->orWhere('artist', 'LIKE', "%{$term}%")
-                    ->orWhere('keywords', 'LIKE', "%{$term}%")
-                    ->orWhere('pictufy_id', 'LIKE', "%{$term}%");
-            });
+        if (filled($params['search'])) {
+            $this->applySearch($query, (string) $params['search']);
         }
 
         // Category
@@ -104,26 +153,62 @@ trait BuildsArtworkQueries
             });
         }
 
-        // Sorting
+        // Sorting: every order is an indexed column (see the add_sort_keys_to_artworks_table
+        // migration); an expression here would make MySQL sort the whole catalogue again.
+        // The id tie-breaker keeps pages stable, so infinite scroll never repeats or skips.
         switch ($params['order']) {
             case 'recently_added':
-                $query->orderByDesc('artwork_published_at');
+                $query->orderByDesc('artworks.artwork_published_at')->orderByDesc('artworks.id');
                 break;
             case 'oldest_first':
-                $query->orderBy('artwork_published_at');
+                $query->orderBy('artworks.artwork_published_at')->orderBy('artworks.id');
                 break;
             case 'trending':
-                $query->orderByRaw('trending_rank IS NULL ASC, trending_rank ASC');
+                $query->orderBy('artworks.trending_sort')->orderBy('artworks.id');
                 break;
             case 'best_selling':
-                $query->orderByRaw('best_seller_rank IS NULL ASC, best_seller_rank ASC');
+                $query->orderBy('artworks.best_seller_sort')->orderBy('artworks.id');
                 break;
             case 'recommended':
             default:
-                // Default: Recommended rank or Fallback to Grade
-                $query->orderByRaw('recommended_rank IS NULL ASC, recommended_rank ASC')
-                      ->orderByDesc('grade');
+                // Ranked artworks by rank, then the rest by grade (best first)
+                $query->orderBy('artworks.recommended_sort')->orderBy('artworks.id');
                 break;
         }
+    }
+
+    /**
+     * FULLTEXT search on title, artist and keywords: every word must start a word in one of them
+     * ("sea" finds sea, seascape, seaside). Words under 3 letters and stopwords are not indexed
+     * by InnoDB, so they are left out; a whole number also matches the Pictufy id.
+     */
+    private function applySearch(Builder|Relation $query, string $term): void
+    {
+        $words = collect(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($term), -1, PREG_SPLIT_NO_EMPTY))
+            ->filter(fn (string $word) => mb_strlen($word) >= 3 && ! in_array($word, self::$searchStopwords, true))
+            ->unique()
+            ->take(8);
+
+        $number = ctype_digit(trim($term)) ? (int) trim($term) : null;
+
+        if ($words->isEmpty() && $number === null) {
+            $query->whereRaw('0 = 1'); // nothing searchable: no results rather than a full scan
+
+            return;
+        }
+
+        $query->where(function ($q) use ($words, $number) {
+            if ($words->isNotEmpty()) {
+                $q->whereFullText(
+                    ['artworks.title', 'artworks.artist', 'artworks.keywords'],
+                    $words->map(fn (string $word) => "+{$word}*")->implode(' '),
+                    ['mode' => 'boolean']
+                );
+            }
+
+            if ($number !== null) {
+                $q->orWhere('artworks.pictufy_id', $number);
+            }
+        });
     }
 }

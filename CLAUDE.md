@@ -47,6 +47,24 @@ Admins can also trigger commands from the UI via `dashboard.settings.command` (`
 ### Path-segment filters
 Browsing routes take a catch-all `{filters?}` (`->where('filters', '.*')`), e.g. `/artworks/cat_abstract/horizontal/red/trending`. `app/Traits/BuildsArtworkQueries.php` parses these segments (order keyword, `cat_<slug>` or `cat_<parent>_<child>`, geometry, colors incl. `highkey`/`lowkey`) plus `?search=` / `?order=` and applies them to the Artwork query. Reuse this trait for any new filtered listing. Infinite scroll uses `/fetch-artworks`.
 
+Keep catalogue queries index-friendly. Every unindexed query reads all ~280k artworks and caused the production CPU/I-O peaks.
+- **Sorting:** each order sorts on an indexed column plus `artworks.id`.
+  - The columns are the stored generated sort keys `recommended_sort`, `trending_sort` and `best_seller_sort` (migration `add_sort_keys_to_artworks_table`), plus `artwork_published_at`.
+  - Each key puts ranked artworks first, by rank, then the rest by grade.
+  - The keys are hidden from JSON. A new sort needs its own indexed column; never `orderByRaw` an expression or `inRandomOrder()` on artworks.
+  - For random picks, read ids with `toBase()->pluck('id')` (Eloquent's `pluck('id')` builds a model per id) and choose in PHP, as `ArtworkController@getRelatedContent` does.
+- **Covering indexes:** each order's index is the sort column, `id`, then every filter column (15 columns; MySQL's limit is 16).
+  - A new filter column must be added to these `artworks_catalogue_*` indexes, or sparse filters will read rows again.
+- **Paging:**
+  - `ArtworkController@index` and `@fetchData` page with `paginateArtworks()`: the page's ids come from a covering index first, then only those rows are read. So a sparse filter, such as one colour deep in infinite scroll, stays fast.
+  - Collection, list and artist pages use `simplePaginate()`.
+  - Neither runs a count query. `perPage()` caps `per_page` at 60.
+- **Search:** FULLTEXT on title, artist and keywords (`whereFullText`, boolean mode).
+  - Every word of 3 or more letters that isn't a stopword must start a word; a whole number also matches `pictufy_id`.
+  - Tests need committed rows: see `tests/Feature/CatalogueSearchTest.php`.
+- **Crawlers:** `public/robots.txt` keeps them off filter combinations, searches and paging.
+- **Room mockups:** generation is capped site-wide at `mockups.max_concurrent` (default 2) by `MockupService::withGenerationSlot()`.
+
 ### Shared Inertia props (`app/Http/Middleware/HandleInertiaRequests.php`)
 Every page gets `auth.user`, `flash.success|error`, `cartCount`/`cartItemsPreview` (from static `CartController::getSharedCartData()`), Ziggy routes, and `global_data` (categories + lists for menus, cached 1h under `global_menu_data` — forget this key when categories/lists change).
 

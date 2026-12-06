@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Artwork;
 use GdImage;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -82,7 +83,7 @@ class MockupService
     /**
      * Absolute path of the composite, generating it first if needed.
      *
-     * @throws \Illuminate\Contracts\Cache\LockTimeoutException when another request is still generating it
+     * @throws LockTimeoutException when another request is still generating it, or no generation slot frees up
      */
     public function getOrCreate(Artwork $artwork, array $mockup, string $size): string
     {
@@ -94,12 +95,46 @@ class MockupService
 
             Cache::lock($lockKey, 120)->block(60, function () use ($disk, $relative, $artwork, $mockup) {
                 if (! $disk->exists($relative)) {
-                    $this->generate($artwork, $mockup);
+                    $this->withGenerationSlot(fn () => $this->generate($artwork, $mockup));
                 }
             });
         }
 
         return $disk->path($relative);
+    }
+
+    /**
+     * Runs $callback in one of the site-wide generation slots (config mockups.max_concurrent),
+     * so however many visitors open new artworks, only that many composites are built at once.
+     *
+     * @throws LockTimeoutException when no slot frees up within mockups.slot_wait_seconds
+     */
+    protected function withGenerationSlot(callable $callback): void
+    {
+        $slots = max(1, (int) config('mockups.max_concurrent'));
+        $deadline = microtime(true) + max(0, (int) config('mockups.slot_wait_seconds'));
+
+        while (true) {
+            for ($slot = 1; $slot <= $slots; $slot++) {
+                $lock = Cache::lock("mockup-generate-slot:{$slot}", 120);
+
+                if ($lock->get()) {
+                    try {
+                        $callback();
+                    } finally {
+                        $lock->release();
+                    }
+
+                    return;
+                }
+            }
+
+            if (microtime(true) >= $deadline) {
+                throw new LockTimeoutException();
+            }
+
+            usleep(200_000);
+        }
     }
 
     public function compositePath(int|string $pictufyId, string $mockupId, string $size): string

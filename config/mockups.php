@@ -43,6 +43,12 @@ return [
     // Generated composites older than this are deleted by `mockups:prune` (regenerated on demand).
     'prune_after_days' => 60,
 
+    // Compositing is CPU- and memory-heavy, and the first view of an artwork asks for 4–6 at
+    // once: at most this many are built at the same time across the whole site (all shops).
+    // A request that finds every slot busy waits up to slot_wait_seconds, then gets a 503.
+    'max_concurrent' => (int) env('MOCKUPS_MAX_CONCURRENT', 2),
+    'slot_wait_seconds' => (int) env('MOCKUPS_SLOT_WAIT', 30),
+
     'source_path' => resource_path('mockups'),
     'storage_disk' => 'local',
     'storage_dir' => 'mockups',

@@ -185,7 +185,7 @@ class ArtistController extends Controller
         // Use the shared filter logic
         $this->buildFilteredQuery($query, $filters, $request);
 
-        $artworks = $query->paginate(30)->withQueryString();
+        $artworks = $query->simplePaginate(30)->withQueryString();
 
         return Inertia::render('Artworks', [
             'artworks' => $artworks->items(),

@@ -1,2 +1,20 @@
 User-agent: *
+# Generated on request, and heavy to build
 Disallow: /mockups/
+# Infinite-scroll and related-artwork data, not pages
+Disallow: /fetch-artworks
+Disallow: /artwork/*/related
+# Searches, sort orders and page numbers: endless variations of the same listings
+Disallow: /*search=
+Disallow: /*order=
+Disallow: /*page=
+# Filter combinations (one filter, such as /artworks/cat_abstract, stays crawlable)
+Disallow: /artworks/*/
+Disallow: /collection/*/
+Disallow: /artist/*/
+Disallow: /lists/*/
+# Private pages
+Disallow: /cart
+Disallow: /checkout
+Disallow: /account
+Disallow: /dashboard

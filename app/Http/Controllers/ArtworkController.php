@@ -41,7 +41,7 @@ class ArtworkController extends Controller
         // Apply shared filter logic
         $this->buildFilteredQuery($query, $filters, $request);
 
-        $artworks = $query->paginate($request->input('per_page', 30))->withQueryString();
+        $artworks = $this->paginateArtworks($query, $this->perPage($request))->withQueryString();
 
         return Inertia::render('Artworks', [
             'artworks' => $artworks->items(),
@@ -74,7 +74,7 @@ class ArtworkController extends Controller
         $this->buildFilteredQuery($query, $request->input('filters'), $request);
 
         // 3. Paginate
-        $artworks = $query->paginate($request->input('per_page', 30));
+        $artworks = $this->paginateArtworks($query, $this->perPage($request));
 
         return response()->json([
             'artworks' => $artworks->items(),
@@ -231,12 +231,17 @@ class ArtworkController extends Controller
             ->take(4)
             ->get();
 
-        // 2. You May Also Like: Ίδια κατηγορία, τυχαία σειρά, όριο 21 έργα (για το Carousel)
-        $youMayAlsoLike = Artwork::where('category_id', $artwork->category_id)
+        // 2. You May Also Like: Ίδια κατηγορία, τυχαία σειρά, όριο 21 έργα (για το Carousel).
+        // A category can hold 30k+ artworks, so ORDER BY RAND() would sort all of them on every
+        // artwork view: pick the ids at random from the category_id index instead (no row reads).
+        $ids = Artwork::where('category_id', $artwork->category_id)
             ->where('id', '!=', $artwork->id)
-            ->inRandomOrder()
-            ->take(21)
-            ->get();
+            ->toBase() // plain ids: Eloquent's pluck would build a model per id (the key is cast)
+            ->pluck('id');
+
+        $youMayAlsoLike = $ids->isEmpty()
+            ? collect()
+            : Artwork::whereIn('id', $ids->random(min(21, $ids->count())))->get()->shuffle()->values();
 
         return response()->json([
             'moreFromArtist' => $moreFromArtist,

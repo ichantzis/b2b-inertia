@@ -32,7 +32,7 @@ class ListController extends Controller
         $this->buildFilteredQuery($query, $filters, $request);
 
         // 3. Paginate
-        $artworks = $query->paginate(30)->withQueryString();
+        $artworks = $query->simplePaginate(30)->withQueryString();
 
         return Inertia::render('Artworks', [
             'artworks' => $artworks->items(),
