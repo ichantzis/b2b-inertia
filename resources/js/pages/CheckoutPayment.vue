@@ -182,7 +182,8 @@ function buildAppearance() {
             colorTextSecondary: cssVar('--p-text-muted-color', '#52525b'),
             colorBackground: cssVar('--p-form-field-background', '#ffffff'),
             colorDanger: cssVar('--p-red-500', '#ef4444'),
-            fontFamily: 'Inter, system-ui, sans-serif',
+            // The shop's body font (App\Services\ShopFonts), loaded into Stripe's iframe below
+            fontFamily: page.props.shop?.fonts?.body || "'Inter', sans-serif",
             borderRadius: cssVar('--p-form-field-border-radius', '6px'),
         },
     };
@@ -217,7 +218,10 @@ onMounted(async () => {
             clientSecret: props.stripe.clientSecret,
             elementsOptions: {
                 appearance: buildAppearance(),
-                fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap' }],
+                fonts: [{
+                    cssSrc: page.props.shop?.fonts?.stylesheet
+                        || 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap',
+                }],
             },
             defaultValues: props.billingAddress?.address?.country
                 ? { billingAddress: props.billingAddress }

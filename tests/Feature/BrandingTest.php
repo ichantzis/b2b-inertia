@@ -221,6 +221,96 @@ class BrandingTest extends TestCase
         $this->assertSame('Second Shop', $this->shop2->fresh()->name);
     }
 
+    // --- Fonts ------------------------------------------------------------------------------
+
+    private const INTER_STYLESHEET = 'href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&amp;display=swap"';
+
+    public function test_shops_without_fonts_of_their_own_keep_inter(): void
+    {
+        foreach ([self::SHOP1, self::SHOP2] as $host) {
+            $response = $this->get($host . '/contact-us');
+
+            $response->assertInertia(fn (Assert $page) => $page
+                ->where('shop.fonts.custom', false)
+                ->where('shop.fonts.body', "'Inter', sans-serif")
+                ->where('shop.fonts.heading', "'Inter', sans-serif"));
+            $response->assertSee(self::INTER_STYLESHEET, false)->assertDontSee('--shop-font', false);
+        }
+    }
+
+    public function test_a_shop_admin_picks_body_and_heading_fonts(): void
+    {
+        $admin = $this->admin($this->shop2);
+
+        $this->actingAs($admin)->post(self::SHOP2 . '/dashboard/settings/branding', $this->brandingPayload([
+            'primary_color' => '',
+            'font_body' => 'manrope',
+            'font_heading' => 'eb-garamond',
+        ]))->assertSessionHasNoErrors();
+
+        $branding = $this->branding($this->shop2);
+        $this->assertSame('manrope', $branding['font_body']);
+        $this->assertSame('eb-garamond', $branding['font_heading']);
+
+        $response = $this->get(self::SHOP2 . '/contact-us');
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('shop.fonts.custom', true)
+            ->where('shop.fonts.body', "'Manrope', sans-serif")
+            ->where('shop.fonts.heading', "'EB Garamond', serif"));
+
+        // One stylesheet with both families, and the variables tailwind.css reads (without a colour).
+        $response->assertSee('id="shop-fonts" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300..800&amp;family=EB+Garamond:ital,wght@0,400..800;1,400..800&amp;display=swap"', false)
+            ->assertSee("--shop-font-body: 'Manrope', sans-serif;", false)
+            ->assertSee("--shop-font-heading: 'EB Garamond', serif;", false)
+            ->assertDontSee('--brand-accent', false)
+            ->assertDontSee('family=Inter', false);
+
+        // Headings default to the body font.
+        $this->actingAs($admin)->post(self::SHOP2 . '/dashboard/settings/branding', $this->brandingPayload([
+            'font_body' => 'literata',
+            'font_heading' => '',
+        ]))->assertSessionHasNoErrors();
+
+        $this->get(self::SHOP2 . '/contact-us')->assertInertia(fn (Assert $page) => $page
+            ->where('shop.fonts.heading', "'Literata', serif")
+            ->where('shop.fonts.stylesheet', 'https://fonts.googleapis.com/css2?family=Literata:ital,wght@0,300..800;1,300..800&display=swap'));
+
+        // The other shop is untouched.
+        $this->assertNull($this->branding($this->shop1)['font_body']);
+    }
+
+    public function test_fonts_must_come_from_the_list(): void
+    {
+        $admin = $this->admin($this->shop2);
+
+        foreach ([
+            ['font_body' => 'comic-sans'],
+            ['font_body' => 'gfs-didot'], // a display font: headings only
+            ['font_heading' => "inter;}body{background:url(//evil.test)"],
+        ] as $fonts) {
+            $this->actingAs($admin)
+                ->post(self::SHOP2 . '/dashboard/settings/branding', $this->brandingPayload($fonts))
+                ->assertSessionHasErrors(array_keys($fonts));
+        }
+
+        $this->assertNull($this->branding($this->shop2)['font_body']);
+        $this->assertNull($this->branding($this->shop2)['font_heading']);
+    }
+
+    public function test_a_font_no_longer_offered_falls_back_to_inter(): void
+    {
+        $this->as($this->shop2, fn () => app(ShopBranding::class)->save([
+            ...ShopBranding::defaults(),
+            'font_body' => 'retired-font',
+            'font_heading' => 'gfs-didot',
+        ]));
+
+        $this->get(self::SHOP2 . '/contact-us')->assertInertia(fn (Assert $page) => $page
+            ->where('shop.fonts.body', "'Inter', sans-serif")
+            ->where('shop.fonts.heading', "'GFS Didot', serif")
+            ->where('shop.fonts.stylesheet', 'https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&family=GFS+Didot&display=swap'));
+    }
+
     // --- Content pages ----------------------------------------------------------------------
 
     public function test_the_original_shop_shows_its_pages_until_it_writes_its_own(): void

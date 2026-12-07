@@ -432,7 +432,7 @@ onUnmounted(() => {
                                 </div>
                             </div>
                             <Link :href="route('welcome')"
-                                class="brand-link absolute z-10 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-xl font-normal leading-none text-black no-underline md:text-2xl"
+                                class="brand-link font-heading absolute z-10 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-xl font-normal leading-none text-black no-underline md:text-2xl"
                                 :aria-label="`${shop.name} home`">
                                 <img v-if="shop.header_logo" :src="shop.logo" :alt="shop.name"
                                     class="block h-10 w-auto max-w-[45vw] object-contain md:h-12 lg:h-14 lg:max-w-52" />

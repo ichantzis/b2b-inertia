@@ -6,8 +6,8 @@ use App\Models\Shop;
 use Illuminate\Support\Str;
 
 /**
- * The current shop's identity: name (shops.name), logo, colours, contact details, social links,
- * legal details and its editable content pages.
+ * The current shop's identity: name (shops.name), logo, colours, fonts (ShopFonts), contact details,
+ * social links, legal details and its editable content pages.
  *
  * Everything but the name is one JSON setting, "branding", per shop. Content pages are the
  * settings "page_{key}" (Markdown). A page without its own text falls back to the original
@@ -68,6 +68,8 @@ class ShopBranding
             'logo' => null,
             'favicon' => null,
             'primary_color' => null,
+            'font_body' => null, // ShopFonts key; null: Inter
+            'font_heading' => null, // ShopFonts key; null: the body font
             'contact_email' => null,
             'contact_phone' => null,
             'contact_address' => null,
@@ -115,6 +117,7 @@ class ShopBranding
             'primary_color' => $color,
             'primary_contrast' => $color ? self::contrastColor($color) : null,
             'primary_hover' => $color ? self::shade($color, 0.15) : null,
+            'fonts' => $this->fonts($branding),
             'contact' => [
                 'email' => $branding['contact_email'],
                 'phone' => $branding['contact_phone'],
@@ -123,6 +126,23 @@ class ShopBranding
             'social' => array_filter($branding['social']),
             // Pages a link may point to (About and the policies always exist; Collaborate may not).
             'pages' => collect(array_keys(self::PAGES))->mapWithKeys(fn ($key) => [$key => $this->hasPage($key)])->all(),
+        ];
+    }
+
+    /**
+     * The fonts to load and use: CSS stacks (built from ShopFonts only, so safe to print in CSS)
+     * and one stylesheet URL. A key no longer in the list falls back to the default.
+     */
+    private function fonts(array $branding): array
+    {
+        $body = ShopFonts::known($branding['font_body']) ?? ShopFonts::DEFAULT;
+        $heading = ShopFonts::known($branding['font_heading']) ?? $body;
+
+        return [
+            'body' => ShopFonts::stack($body),
+            'heading' => ShopFonts::stack($heading),
+            'stylesheet' => ShopFonts::stylesheetUrl([$body, $heading]),
+            'custom' => $body !== ShopFonts::DEFAULT || $heading !== ShopFonts::DEFAULT,
         ];
     }
 

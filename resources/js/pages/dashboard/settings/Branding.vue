@@ -108,6 +108,54 @@
                 </template>
             </Card>
 
+            <!-- Fonts -->
+            <Card class="border border-gray-200 shadow-sm lg:col-span-2">
+                <template #title>
+                    <div class="flex items-center gap-2 pb-2 border-b border-gray-100">
+                        <i class="pi pi-align-left text-xl text-primary"></i>
+                        <span class="font-bold text-gray-800">Fonts</span>
+                    </div>
+                </template>
+                <template #content>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-2">
+                        <div class="flex flex-col gap-4">
+                            <div v-for="picker in fontPickers" :key="picker.field">
+                                <label :for="picker.field" class="block font-medium mb-1 text-sm text-gray-700">{{ picker.label }}</label>
+                                <Select :inputId="picker.field" v-model="form[picker.field]" :options="picker.options"
+                                    optionLabel="family" optionValue="key" optionGroupLabel="label"
+                                    optionGroupChildren="items" :placeholder="picker.placeholder" showClear
+                                    class="w-full" :invalid="!!form.errors[picker.field]">
+                                    <template #option="{ option }">
+                                        <span :style="{ fontFamily: fontStack(option.key) }" class="text-base">{{ option.family }}</span>
+                                    </template>
+                                </Select>
+                                <small class="text-gray-500">{{ picker.help }}</small>
+                                <small v-if="form.errors[picker.field]" class="block text-red-600">{{ form.errors[picker.field] }}</small>
+                            </div>
+                            <small class="text-gray-500">
+                                Every font here has Greek letters. Customer emails keep a standard font,
+                                since most email apps don't load web fonts.
+                            </small>
+                        </div>
+
+                        <div class="rounded border border-gray-200 bg-gray-50 p-5" :style="{ fontFamily: previewBody }">
+                            <span class="text-xs uppercase tracking-wider text-gray-400">Preview</span>
+                            <p class="text-2xl md:text-3xl font-semibold text-gray-900 mt-2 mb-1" :style="{ fontFamily: previewHeading }">
+                                Art for every space
+                            </p>
+                            <p class="text-xl font-semibold text-gray-900 mb-3" :style="{ fontFamily: previewHeading }">
+                                Τέχνη για κάθε χώρο
+                            </p>
+                            <p class="text-sm text-gray-700 leading-relaxed">
+                                Museum-quality prints on canvas, made by hand in our workshop.
+                                Εκτυπώσεις μουσειακής ποιότητας σε καμβά, φτιαγμένες στο χέρι.
+                            </p>
+                            <p class="text-sm text-gray-700 mt-2"><strong>91,00 €</strong> · <em>50×70 cm</em></p>
+                        </div>
+                    </div>
+                </template>
+            </Card>
+
             <!-- Contact & social -->
             <Card class="border border-gray-200 shadow-sm">
                 <template #title>
@@ -189,7 +237,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { applyShopTheme } from '@/theme/shopTheme';
@@ -198,6 +246,7 @@ defineOptions({ layout: AdminLayout });
 
 const props = defineProps({
     branding: { type: Object, required: true },
+    fontOptions: { type: Array, required: true },
 });
 
 const page = usePage();
@@ -232,6 +281,8 @@ const form = useForm({
     remove_logo: false,
     remove_favicon: false,
     primary_color: props.branding.primary_color ?? '',
+    font_body: props.branding.font_body ?? null,
+    font_heading: props.branding.font_heading ?? null,
     contact_email: props.branding.contact_email ?? '',
     contact_phone: props.branding.contact_phone ?? '',
     contact_address: props.branding.contact_address ?? '',
@@ -295,9 +346,70 @@ const contrastColor = (hex) => {
     return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05 ? '#ffffff' : '#000000';
 };
 
+// --- Fonts (App\Services\ShopFonts): the pickers and the preview load them from Google Fonts --
+const DEFAULT_FONT = 'inter';
+const fontsByKey = Object.fromEntries(props.fontOptions.map((font) => [font.key, font]));
+
+const fontStack = (key) => {
+    const font = fontsByKey[key] ?? fontsByKey[DEFAULT_FONT];
+    return `'${font.family}', ${font.fallback}`;
+};
+
+const fontGroups = (fonts) => [
+    { label: 'Sans-serif', items: fonts.filter((f) => f.body && f.fallback === 'sans-serif') },
+    { label: 'Serif', items: fonts.filter((f) => f.body && f.fallback === 'serif') },
+    { label: 'Display (headings only)', items: fonts.filter((f) => !f.body) },
+].filter((group) => group.items.length);
+
+const fontPickers = [
+    {
+        field: 'font_body', label: 'Body text', placeholder: 'Inter (default)',
+        help: 'Text, menus, buttons and forms.',
+        options: fontGroups(props.fontOptions.filter((f) => f.body)),
+    },
+    {
+        field: 'font_heading', label: 'Headings', placeholder: 'Same as body text',
+        help: 'Page titles, section headings and the shop name in the header.',
+        options: fontGroups(props.fontOptions),
+    },
+];
+
+const previewBodyKey = computed(() => form.font_body || DEFAULT_FONT);
+const previewHeadingKey = computed(() => form.font_heading || previewBodyKey.value);
+const previewBody = computed(() => fontStack(previewBodyKey.value));
+const previewHeading = computed(() => fontStack(previewHeadingKey.value));
+
+/** Same URL as ShopFonts::stylesheetUrl(). */
+const stylesheetUrl = (fonts, withAxes = true) => 'https://fonts.googleapis.com/css2?'
+    + fonts.map((font) => `family=${font.family.replaceAll(' ', '+')}${withAxes && font.axes ? `:${font.axes}` : ''}`).join('&')
+    + '&display=swap';
+
+/** A stylesheet for this page only (removed when leaving it). */
+const pageStylesheets = [];
+const addStylesheet = (href) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+    pageStylesheets.push(link);
+    return link;
+};
+
+// Every font at its regular weight for the dropdowns (files download only when a list opens),
+// and the chosen pair with all its weights for the preview.
+const previewUrl = computed(() => stylesheetUrl(
+    [...new Set([previewBodyKey.value, previewHeadingKey.value])].map((key) => fontsByKey[key]).filter(Boolean),
+));
+addStylesheet(stylesheetUrl(props.fontOptions, false));
+const previewLink = addStylesheet(previewUrl.value);
+watch(previewUrl, (href) => { previewLink.href = href; });
+
+onBeforeUnmount(() => pageStylesheets.forEach((link) => link.remove()));
+
 // --- Save ---------------------------------------------------------------------------------
 const submit = () => {
     const colorBefore = page.props.shop?.primary_color ?? null;
+    const fontsBefore = JSON.stringify(page.props.shop?.fonts ?? null);
 
     form.post(route('dashboard.settings.branding.update'), {
         preserveScroll: true,
@@ -311,7 +423,8 @@ const submit = () => {
                 if (input) input.value = '';
             });
 
-            if ((page.props.shop?.primary_color ?? null) !== colorBefore) {
+            if ((page.props.shop?.primary_color ?? null) !== colorBefore
+                || JSON.stringify(page.props.shop?.fonts ?? null) !== fontsBefore) {
                 applyShopTheme(page.props.shop);
             }
         },

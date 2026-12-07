@@ -9,12 +9,14 @@
 
     <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
-    <!-- Fonts -->
+    @php($shop = $page['props']['shop'] ?? [])
+    @php($fonts = $shop['fonts'] ?? null)
+
+    <!-- Fonts: the shop's body and heading fonts (App\Services\ShopFonts), Inter by default -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+    <link id="shop-fonts" href="{{ $fonts['stylesheet'] ?? \App\Services\ShopFonts::stylesheetUrl([\App\Services\ShopFonts::DEFAULT]) }}" rel="stylesheet">
 
-    @php($shop = $page['props']['shop'] ?? [])
     @if (! empty($shop['favicon']))
         <link rel="icon" href="{{ $shop['favicon'] }}">
         <link rel="apple-touch-icon" href="{{ $shop['favicon'] }}">
@@ -28,13 +30,20 @@
         <link rel="icon" href="data:,">
     @endif
 
-    @if (! empty($shop['primary_color']))
-        {{-- The shop's accent colour (validated #rrggbb); app.js builds the PrimeVue palette from it --}}
+    @if (! empty($shop['primary_color']) || ! empty($fonts['custom']))
+        {{-- The shop's accent colour (validated #rrggbb; app.js builds the PrimeVue palette from it)
+             and fonts (stacks built from ShopFonts only; tailwind.css reads them) --}}
         <style>
             :root {
+                @if (! empty($shop['primary_color']))
                 --brand-accent: {{ $shop['primary_color'] }};
                 --brand-accent-hover: {{ $shop['primary_hover'] }};
                 --brand-accent-contrast: {{ $shop['primary_contrast'] }};
+                @endif
+                @if (! empty($fonts['custom']))
+                --shop-font-body: {!! $fonts['body'] !!};
+                --shop-font-heading: {!! $fonts['heading'] !!};
+                @endif
             }
         </style>
     @endif

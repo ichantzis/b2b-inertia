@@ -56,6 +56,16 @@ body {
     font-weight: var(--body-font-weight);
 }
 
+/* The shop's heading font (tailwind.css --font-heading: the body font unless the shop picked one). */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: var(--font-heading);
+}
+
 /*
 Text-level semantics
 ====================

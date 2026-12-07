@@ -34,8 +34,9 @@ export function themePreset(shop) {
 }
 
 /**
- * Apply a changed accent colour without a reload: the PrimeVue preset and the --brand-accent*
- * variables that app.blade.php sets (an inline "initial" makes var() use its fallback again).
+ * Apply a changed accent colour and fonts without a reload: the PrimeVue preset and the
+ * --brand-accent* / --shop-font-* variables that app.blade.php sets (an inline "initial" makes
+ * var() use its fallback again).
  */
 export function applyShopTheme(shop) {
     usePreset(themePreset(shop));
@@ -44,4 +45,21 @@ export function applyShopTheme(shop) {
     style.setProperty('--brand-accent', shop?.primary_color || 'initial');
     style.setProperty('--brand-accent-hover', shop?.primary_hover || 'initial');
     style.setProperty('--brand-accent-contrast', shop?.primary_contrast || 'initial');
+
+    applyShopFonts(shop);
+}
+
+/** Load the shop's font stylesheet (the <link id="shop-fonts"> in app.blade.php) and use its fonts. */
+export function applyShopFonts(shop) {
+    const fonts = shop?.fonts;
+    if (!fonts) return;
+
+    const link = document.getElementById('shop-fonts');
+    if (link && fonts.stylesheet && link.getAttribute('href') !== fonts.stylesheet) {
+        link.setAttribute('href', fonts.stylesheet);
+    }
+
+    const style = document.documentElement.style;
+    style.setProperty('--shop-font-body', fonts.custom ? fonts.body : 'initial');
+    style.setProperty('--shop-font-heading', fonts.custom ? fonts.heading : 'initial');
 }

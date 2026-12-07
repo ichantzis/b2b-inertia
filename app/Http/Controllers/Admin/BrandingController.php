@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Shop;
 use App\Services\ShopBranding;
+use App\Services\ShopFonts;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,6 +39,7 @@ class BrandingController extends Controller
                 'logo' => $branding['logo'] ? asset($branding['logo']) : null,
                 'favicon' => $branding['favicon'] ? asset($branding['favicon']) : null,
             ],
+            'fontOptions' => ShopFonts::options(),
         ]);
     }
 
@@ -57,6 +60,8 @@ class BrandingController extends Controller
             'remove_logo' => ['boolean'],
             'remove_favicon' => ['boolean'],
             'primary_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'font_body' => ['nullable', 'string', Rule::in(ShopFonts::bodyKeys())],
+            'font_heading' => ['nullable', 'string', Rule::in(array_keys(ShopFonts::FONTS))],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'contact_phone' => $text(50),
             'contact_address' => $text(255),
@@ -68,6 +73,8 @@ class BrandingController extends Controller
                 ->all(),
         ], [
             'primary_color.regex' => 'Use a colour like #1a2b3c.',
+            'font_body.in' => 'Choose a body font from the list.',
+            'font_heading.in' => 'Choose a heading font from the list.',
         ]);
 
         $current = $this->branding->raw();
@@ -79,6 +86,8 @@ class BrandingController extends Controller
             ])->all(),
             'header_logo' => $request->boolean('header_logo'),
             'primary_color' => isset($validated['primary_color']) ? strtolower($validated['primary_color']) : null,
+            'font_body' => $validated['font_body'] ?? null,
+            'font_heading' => $validated['font_heading'] ?? null,
             'social' => collect(ShopBranding::SOCIAL_NETWORKS)
                 ->mapWithKeys(fn ($network) => [$network => $validated['social'][$network] ?? null])
                 ->all(),
