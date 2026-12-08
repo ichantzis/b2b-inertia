@@ -31,6 +31,46 @@ class ShopFontsTest extends TestCase
         $this->assertSame(ShopFonts::stylesheetUrl([ShopFonts::DEFAULT]), ShopFonts::stylesheetUrl(['nope', null]));
     }
 
+    public function test_weight_ranges_come_from_the_axes(): void
+    {
+        $this->assertSame([100, 900], ShopFonts::weightRange('inter'));
+        $this->assertSame([300, 800], ShopFonts::weightRange('fira-sans')); // a list of weights
+        $this->assertSame([400, 800], ShopFonts::weightRange('eb-garamond'));
+        $this->assertSame([400, 400], ShopFonts::weightRange('gfs-didot')); // no axes
+
+        foreach (array_keys(ShopFonts::FONTS) as $key) {
+            [$min, $max] = ShopFonts::weightRange($key);
+            $this->assertLessThanOrEqual(ShopFonts::DEFAULT_HEADING_WEIGHT, $min, "{$key} has no Regular");
+            $this->assertGreaterThanOrEqual(ShopFonts::DEFAULT_HEADING_WEIGHT, $max, "{$key} has no Regular");
+        }
+    }
+
+    public function test_a_weight_the_font_lacks_becomes_its_nearest(): void
+    {
+        $this->assertSame(300, ShopFonts::effectiveWeight('inter', 300));
+        $this->assertSame(400, ShopFonts::effectiveWeight('eb-garamond', 300));
+        $this->assertSame(400, ShopFonts::effectiveWeight('gfs-didot', 700));
+        $this->assertSame(700, ShopFonts::effectiveWeight('comfortaa', 700));
+    }
+
+    public function test_the_standard_text_size_is_todays(): void
+    {
+        $this->assertSame('14px', ShopFonts::rootSize(null));
+        $this->assertSame('14px', ShopFonts::rootSize('nope'));
+        $this->assertSame('15px', ShopFonts::rootSize('large'));
+    }
+
+    public function test_only_changed_weights_and_sizes_are_printed(): void
+    {
+        $this->assertSame([], ShopFonts::cssOverrides(['body_weight' => 300, 'heading_weight' => 400, 'root_size' => '14px']));
+        $this->assertSame(
+            ['--body-font-weight' => 500, '--heading-font-weight' => 700, '--root-font-size' => '15px'],
+            ShopFonts::cssOverrides(['body_weight' => 500, 'heading_weight' => 700, 'root_size' => '15px'])
+        );
+        // Anything but our own sizes is never printed.
+        $this->assertSame([], ShopFonts::cssOverrides(['root_size' => '15px;}body{display:none']));
+    }
+
     public function test_every_font_is_safe_to_print_in_css_and_urls(): void
     {
         foreach (ShopFonts::FONTS as $key => $font) {

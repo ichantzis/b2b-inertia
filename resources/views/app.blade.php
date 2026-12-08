@@ -30,9 +30,11 @@
         <link rel="icon" href="data:,">
     @endif
 
-    @if (! empty($shop['primary_color']) || ! empty($fonts['custom']))
+    {{-- Weights and text size that differ from the defaults (custom-preflight.css, app.css) --}}
+    @php($typography = $fonts ? \App\Services\ShopFonts::cssOverrides($fonts) : [])
+    @if (! empty($shop['primary_color']) || ! empty($fonts['custom']) || $typography)
         {{-- The shop's accent colour (validated #rrggbb; app.js builds the PrimeVue palette from it)
-             and fonts (stacks built from ShopFonts only; tailwind.css reads them) --}}
+             and typography (built from ShopFonts only; tailwind.css, custom-preflight.css and app.css read it) --}}
         <style>
             :root {
                 @if (! empty($shop['primary_color']))
@@ -44,6 +46,15 @@
                 --shop-font-body: {!! $fonts['body'] !!};
                 --shop-font-heading: {!! $fonts['heading'] !!};
                 @endif
+                @isset($typography['--body-font-weight'])
+                --body-font-weight: {{ $typography['--body-font-weight'] }};
+                @endisset
+                @isset($typography['--heading-font-weight'])
+                --heading-font-weight: {{ $typography['--heading-font-weight'] }};
+                @endisset
+                @isset($typography['--root-font-size'])
+                --root-font-size: {{ $typography['--root-font-size'] }};
+                @endisset
             }
         </style>
     @endif

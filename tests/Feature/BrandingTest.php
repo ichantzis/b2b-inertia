@@ -311,6 +311,89 @@ class BrandingTest extends TestCase
             ->where('shop.fonts.stylesheet', 'https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&family=GFS+Didot&display=swap'));
     }
 
+    public function test_shops_keep_todays_weights_and_text_size_by_default(): void
+    {
+        foreach ([self::SHOP1, self::SHOP2] as $host) {
+            $response = $this->get($host . '/contact-us');
+
+            $response->assertInertia(fn (Assert $page) => $page
+                ->where('shop.fonts.body_weight', 300)
+                ->where('shop.fonts.heading_weight', 400)
+                ->where('shop.fonts.root_size', '14px'));
+            $response->assertDontSee('--body-font-weight:', false)
+                ->assertDontSee('--heading-font-weight:', false)
+                ->assertDontSee('--root-font-size:', false);
+        }
+    }
+
+    public function test_a_shop_admin_picks_weights_and_text_size(): void
+    {
+        $this->actingAs($this->admin($this->shop2))
+            ->post(self::SHOP2 . '/dashboard/settings/branding', $this->brandingPayload([
+                'primary_color' => '',
+                'font_body_weight' => '400',
+                'font_heading_weight' => '600',
+                'text_size' => 'large',
+            ]))->assertSessionHasNoErrors();
+
+        $branding = $this->branding($this->shop2);
+        $this->assertSame(400, $branding['font_body_weight']);
+        $this->assertSame(600, $branding['font_heading_weight']);
+        $this->assertSame('large', $branding['text_size']);
+
+        $response = $this->get(self::SHOP2 . '/contact-us');
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('shop.fonts.body_weight', 400)
+            ->where('shop.fonts.heading_weight', 600)
+            ->where('shop.fonts.root_size', '15px')
+            ->where('shop.fonts.custom', false)); // still Inter
+        $response->assertSee('--body-font-weight: 400;', false)
+            ->assertSee('--heading-font-weight: 600;', false)
+            ->assertSee('--root-font-size: 15px;', false)
+            ->assertDontSee('--shop-font-body', false);
+
+        // The original shop is untouched.
+        $this->get(self::SHOP1 . '/contact-us')->assertDontSee('--root-font-size:', false);
+    }
+
+    public function test_weights_a_font_lacks_show_its_nearest_weight(): void
+    {
+        $this->as($this->shop2, fn () => app(ShopBranding::class)->save([
+            ...ShopBranding::defaults(),
+            'font_body' => 'eb-garamond', // 400-800: no Light
+            'font_body_weight' => 300,
+            'font_heading' => 'gfs-didot', // Regular only
+            'font_heading_weight' => 700,
+        ]));
+
+        $response = $this->get(self::SHOP2 . '/contact-us');
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('shop.fonts.body_weight', 400)
+            ->where('shop.fonts.heading_weight', 400));
+        $response->assertSee('--body-font-weight: 400;', false)->assertDontSee('--heading-font-weight:', false);
+    }
+
+    public function test_weights_and_text_size_must_come_from_the_list(): void
+    {
+        $admin = $this->admin($this->shop2);
+
+        foreach ([
+            ['font_body_weight' => 700], // bold body text is not offered
+            ['font_body_weight' => 350],
+            ['font_heading_weight' => 900],
+            ['text_size' => 'huge'],
+            ['text_size' => '15px;}body{display:none'],
+        ] as $values) {
+            $this->actingAs($admin)
+                ->post(self::SHOP2 . '/dashboard/settings/branding', $this->brandingPayload($values))
+                ->assertSessionHasErrors(array_keys($values));
+        }
+
+        $branding = $this->branding($this->shop2);
+        $this->assertNull($branding['font_body_weight']);
+        $this->assertNull($branding['text_size']);
+    }
+
     // --- Content pages ----------------------------------------------------------------------
 
     public function test_the_original_shop_shows_its_pages_until_it_writes_its_own(): void

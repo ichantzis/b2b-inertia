@@ -18,6 +18,25 @@ class ShopFonts
 {
     public const DEFAULT = 'inter';
 
+    public const WEIGHTS = [300 => 'Light', 400 => 'Regular', 500 => 'Medium', 600 => 'Semibold', 700 => 'Bold'];
+
+    public const BODY_WEIGHTS = [300, 400, 500];
+
+    public const HEADING_WEIGHTS = [300, 400, 500, 600, 700];
+
+    /** Today's site-wide weights (--body-font-weight / --heading-font-weight in custom-preflight.css). */
+    public const DEFAULT_BODY_WEIGHT = 300;
+
+    public const DEFAULT_HEADING_WEIGHT = 400;
+
+    /**
+     * Root font size in px (--root-font-size in app.css). Everything is sized in rem, so this
+     * scales the whole site evenly, spacing included.
+     */
+    public const TEXT_SIZES = ['standard' => 14, 'large' => 15];
+
+    public const DEFAULT_TEXT_SIZE = 'standard';
+
     /**
      * key => family, fallback (generic CSS family), axes (Google Fonts CSS2 axis tuple, '' for the
      * one regular weight) and body (whether it reads well as body text: display fonts are headings only).
@@ -81,15 +100,72 @@ class ShopFonts
         return 'https://fonts.googleapis.com/css2?' . $families->implode('&') . '&display=swap';
     }
 
+    /**
+     * [lightest, boldest] weight the font is loaded with, read from its axes string: every
+     * 3-digit weight after "@" (ranges like 300..800 and lists like 300;0,400 alike).
+     * No axes: the one regular weight.
+     */
+    public static function weightRange(string $key): array
+    {
+        $axes = (self::FONTS[$key] ?? self::FONTS[self::DEFAULT])['axes'];
+
+        preg_match_all('/\b\d{3}\b/', (string) strstr($axes, '@'), $matches);
+        $weights = array_map('intval', $matches[0]);
+
+        return $weights ? [min($weights), max($weights)] : [400, 400];
+    }
+
+    /**
+     * The weight the font can show: a font without Light shows Regular, and a font without Bold
+     * is not given one (the browser would fake it).
+     */
+    public static function effectiveWeight(string $key, int $weight): int
+    {
+        [$min, $max] = self::weightRange($key);
+
+        return max($min, min($max, $weight));
+    }
+
+    /** Root font size, e.g. "15px"; an unknown size is the standard one. */
+    public static function rootSize(?string $size): string
+    {
+        return (self::TEXT_SIZES[$size] ?? self::TEXT_SIZES[self::DEFAULT_TEXT_SIZE]) . 'px';
+    }
+
+    /**
+     * CSS variables app.blade.php prints for resolved fonts (ShopBranding::current()['fonts']):
+     * only the weights and text size that differ from the stylesheet defaults. Integers and
+     * our own px values only, so safe to print in CSS.
+     */
+    public static function cssOverrides(array $fonts): array
+    {
+        $bodyWeight = (int) ($fonts['body_weight'] ?? self::DEFAULT_BODY_WEIGHT);
+        $headingWeight = (int) ($fonts['heading_weight'] ?? self::DEFAULT_HEADING_WEIGHT);
+        $rootSize = in_array($fonts['root_size'] ?? null, array_map(fn (int $px) => "{$px}px", self::TEXT_SIZES), true)
+            ? $fonts['root_size'] : self::rootSize(null);
+
+        return array_filter([
+            '--body-font-weight' => $bodyWeight !== self::DEFAULT_BODY_WEIGHT ? $bodyWeight : null,
+            '--heading-font-weight' => $headingWeight !== self::DEFAULT_HEADING_WEIGHT ? $headingWeight : null,
+            '--root-font-size' => $rootSize !== self::rootSize(null) ? $rootSize : null,
+        ]);
+    }
+
     /** For the dashboard pickers. */
     public static function options(): array
     {
-        return collect(self::FONTS)->map(fn (array $font, string $key) => [
-            'key' => $key,
-            'family' => $font['family'],
-            'fallback' => $font['fallback'],
-            'axes' => $font['axes'],
-            'body' => $font['body'],
-        ])->values()->all();
+        return collect(self::FONTS)->map(function (array $font, string $key) {
+            [$min, $max] = self::weightRange($key);
+
+            return [
+                'key' => $key,
+                'family' => $font['family'],
+                'fallback' => $font['fallback'],
+                'axes' => $font['axes'],
+                'body' => $font['body'],
+                'min_weight' => $min,
+                'max_weight' => $max,
+            ];
+        })->values()->all();
     }
 }

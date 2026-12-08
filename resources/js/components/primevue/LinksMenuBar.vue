@@ -2,6 +2,11 @@
 import { useTemplateRef } from 'vue';
 import Menubar from 'primevue/menubar';
 
+withDefaults(defineProps<{
+    /** Width up to which the bar collapses (HeaderLayout keeps its hamburger in step). */
+    breakpoint?: string;
+}>(), { breakpoint: '1300px' });
+
 type MenubarType = InstanceType<typeof Menubar>;
 const childRef = useTemplateRef<MenubarType>('child-ref');
 defineExpose({
@@ -12,7 +17,7 @@ defineExpose({
 <template>
     <Menubar
         ref="child-ref"
-        breakpoint="1300px"
+        :breakpoint="breakpoint"
     >
         <template
             v-if="$slots.start"

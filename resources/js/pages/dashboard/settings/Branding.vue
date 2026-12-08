@@ -131,19 +131,41 @@
                                 </Select>
                                 <small class="text-gray-500">{{ picker.help }}</small>
                                 <small v-if="form.errors[picker.field]" class="block text-red-600">{{ form.errors[picker.field] }}</small>
+
+                                <div class="mt-2">
+                                    <SelectButton v-model="form[picker.weightField]" :options="weightOptions(picker)"
+                                        optionLabel="label" optionValue="value" optionDisabled="disabled"
+                                        :allowEmpty="false" size="small" :aria-label="`${picker.label} weight`" />
+                                    <small v-if="weightNote(picker)" class="block text-gray-500 mt-1">{{ weightNote(picker) }}</small>
+                                    <small v-if="form.errors[picker.weightField]" class="block text-red-600">{{ form.errors[picker.weightField] }}</small>
+                                </div>
                             </div>
+
+                            <div>
+                                <span class="block font-medium mb-1 text-sm text-gray-700">Text size</span>
+                                <SelectButton v-model="form.text_size" :options="textSizes" optionLabel="label"
+                                    optionValue="value" :allowEmpty="false" size="small" aria-label="Text size" />
+                                <small class="block text-gray-500 mt-1">
+                                    Scales the whole site evenly. Larger suits serif fonts, which look smaller.
+                                </small>
+                                <small v-if="form.errors.text_size" class="block text-red-600">{{ form.errors.text_size }}</small>
+                            </div>
+
                             <small class="text-gray-500">
                                 Every font here has Greek letters. Customer emails keep a standard font,
                                 since most email apps don't load web fonts.
                             </small>
                         </div>
 
-                        <div class="rounded border border-gray-200 bg-gray-50 p-5" :style="{ fontFamily: previewBody }">
+                        <div class="self-start rounded border border-gray-200 bg-gray-50 p-5"
+                            :style="{ fontFamily: previewBody, fontWeight: previewBodyWeight, zoom: previewZoom }">
                             <span class="text-xs uppercase tracking-wider text-gray-400">Preview</span>
-                            <p class="text-2xl md:text-3xl font-semibold text-gray-900 mt-2 mb-1" :style="{ fontFamily: previewHeading }">
+                            <p class="text-2xl md:text-3xl text-gray-900 mt-2 mb-1"
+                                :style="{ fontFamily: previewHeading, fontWeight: previewHeadingWeight }">
                                 Art for every space
                             </p>
-                            <p class="text-xl font-semibold text-gray-900 mb-3" :style="{ fontFamily: previewHeading }">
+                            <p class="text-xl text-gray-900 mb-3"
+                                :style="{ fontFamily: previewHeading, fontWeight: previewHeadingWeight }">
                                 Τέχνη για κάθε χώρο
                             </p>
                             <p class="text-sm text-gray-700 leading-relaxed">
@@ -247,6 +269,7 @@ defineOptions({ layout: AdminLayout });
 const props = defineProps({
     branding: { type: Object, required: true },
     fontOptions: { type: Array, required: true },
+    typography: { type: Object, required: true },
 });
 
 const page = usePage();
@@ -283,6 +306,9 @@ const form = useForm({
     primary_color: props.branding.primary_color ?? '',
     font_body: props.branding.font_body ?? null,
     font_heading: props.branding.font_heading ?? null,
+    font_body_weight: props.branding.font_body_weight ?? props.typography.defaultBodyWeight,
+    font_heading_weight: props.branding.font_heading_weight ?? props.typography.defaultHeadingWeight,
+    text_size: props.branding.text_size ?? props.typography.defaultTextSize,
     contact_email: props.branding.contact_email ?? '',
     contact_phone: props.branding.contact_phone ?? '',
     contact_address: props.branding.contact_address ?? '',
@@ -366,11 +392,13 @@ const fontPickers = [
         field: 'font_body', label: 'Body text', placeholder: 'Inter (default)',
         help: 'Text, menus, buttons and forms.',
         options: fontGroups(props.fontOptions.filter((f) => f.body)),
+        weightField: 'font_body_weight', weights: props.typography.bodyWeights,
     },
     {
         field: 'font_heading', label: 'Headings', placeholder: 'Same as body text',
         help: 'Page titles, section headings and the shop name in the header.',
         options: fontGroups(props.fontOptions),
+        weightField: 'font_heading_weight', weights: props.typography.headingWeights,
     },
 ];
 
@@ -378,6 +406,40 @@ const previewBodyKey = computed(() => form.font_body || DEFAULT_FONT);
 const previewHeadingKey = computed(() => form.font_heading || previewBodyKey.value);
 const previewBody = computed(() => fontStack(previewBodyKey.value));
 const previewHeading = computed(() => fontStack(previewHeadingKey.value));
+
+// --- Weights and text size: same rules as ShopFonts::effectiveWeight() / rootSize() ---------
+const weightLabel = (weight) => props.typography.weights[weight] ?? String(weight);
+const pickerFont = (picker) => fontsByKey[picker.field === 'font_body' ? previewBodyKey.value : previewHeadingKey.value];
+
+/** The weight the font can show: the nearest one it has. */
+const effectiveWeight = (font, weight) => Math.max(font.min_weight, Math.min(font.max_weight, Number(weight)));
+
+const weightOptions = (picker) => {
+    const font = pickerFont(picker);
+    return picker.weights.map((weight) => ({
+        value: weight,
+        label: weightLabel(weight),
+        disabled: weight < font.min_weight || weight > font.max_weight,
+    }));
+};
+
+const weightNote = (picker) => {
+    const font = pickerFont(picker);
+    const chosen = Number(form[picker.weightField]);
+    const shown = effectiveWeight(font, chosen);
+    return shown === chosen ? '' : `${font.family} has no ${weightLabel(chosen)}: ${weightLabel(shown)} is used.`;
+};
+
+const previewBodyWeight = computed(() => effectiveWeight(fontsByKey[previewBodyKey.value], form.font_body_weight));
+const previewHeadingWeight = computed(() => effectiveWeight(fontsByKey[previewHeadingKey.value], form.font_heading_weight));
+
+const textSizes = Object.keys(props.typography.textSizes).map((value) => ({
+    value,
+    label: { standard: 'Standard', large: 'Larger' }[value] ?? value,
+}));
+// rem sizes can't be scaled inside one box, so the preview is zoomed instead.
+const previewZoom = computed(() => (props.typography.textSizes[form.text_size] ?? 14)
+    / props.typography.textSizes[props.typography.defaultTextSize]);
 
 /** Same URL as ShopFonts::stylesheetUrl(). */
 const stylesheetUrl = (fonts, withAxes = true) => 'https://fonts.googleapis.com/css2?'

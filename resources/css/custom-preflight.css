@@ -3,7 +3,8 @@
 /*
 Site typography weights
 =======================
-Change these two values to try other Inter weights (100-900) site-wide.
+The defaults for every shop. A shop's own weights (Dashboard > Settings > Branding) are printed
+by app.blade.php from App\Services\ShopFonts, whose DEFAULT_*_WEIGHT must match these values.
 */
 
 :root {

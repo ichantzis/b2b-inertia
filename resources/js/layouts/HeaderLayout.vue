@@ -11,6 +11,11 @@ import { useShop } from '@/composables/useShop';
 const page = usePage();
 const { shop, socialLinks } = useShop();
 
+// Width (px) up to which the menu bar collapses into the hamburger. The shop's "Larger" text
+// size (App\Services\ShopFonts::TEXT_SIZES) widens the menu, so it needs more room beside the
+// centred logo. Only these two values: the hamburger's min-[…] classes are written out below.
+const menuBreakpoint = computed(() => (parseFloat(shop.value?.fonts?.root_size) > 14 ? 1400 : 1300));
+
 const toast = useToast();
 
 // State για το expanding search
@@ -419,13 +424,13 @@ onUnmounted(() => {
                     </div>
                 <Container class="relative max-w-none">                    
 
-                    <LinksMenuBar :model="mainMenuItems" :key="currentRoute"
+                    <LinksMenuBar :model="mainMenuItems" :key="currentRoute" :breakpoint="`${menuBreakpoint}px`"
                         pt:root:class="px-0 py-8 border-0 rounded-none dynamic-bg" pt:button:class="hidden">
                         <!-- Left Side - Hamburger Menu -->
                         <template #start>
-                            <!-- Hamburger while the menu bar is collapsed: keep 1300px in step with
-                                 breakpoint="1300px" in LinksMenuBar.vue -->
-                            <div class="flex items-center min-[1300px]:hidden">
+                            <!-- Hamburger while the menu bar is collapsed (menuBreakpoint) -->
+                            <div class="flex items-center"
+                                :class="menuBreakpoint === 1400 ? 'min-[1400px]:hidden' : 'min-[1300px]:hidden'">
                                 <div class="relative">
                                     <Button severity="secondary" icon="pi pi-bars" pt:icon:class="text-xl" text
                                         @click="mobileMenuOpen = true" />

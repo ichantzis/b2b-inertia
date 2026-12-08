@@ -1,6 +1,7 @@
 html {
-    /* font size will determine the component/utility scaling */
-    font-size: 14px;
+    /* font size will determine the component/utility scaling
+       (a shop's "Text size" sets --root-font-size: app.blade.php, App\Services\ShopFonts) */
+    font-size: var(--root-font-size, 14px);
 }
 
 body {

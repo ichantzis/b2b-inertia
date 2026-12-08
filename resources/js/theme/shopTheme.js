@@ -62,4 +62,10 @@ export function applyShopFonts(shop) {
     const style = document.documentElement.style;
     style.setProperty('--shop-font-body', fonts.custom ? fonts.body : 'initial');
     style.setProperty('--shop-font-heading', fonts.custom ? fonts.heading : 'initial');
+
+    // Always set (the prop carries the defaults too), so going back to them also overrides
+    // values app.blade.php printed when the page was loaded.
+    if (fonts.body_weight) style.setProperty('--body-font-weight', String(fonts.body_weight));
+    if (fonts.heading_weight) style.setProperty('--heading-font-weight', String(fonts.heading_weight));
+    if (fonts.root_size) style.setProperty('--root-font-size', fonts.root_size);
 }

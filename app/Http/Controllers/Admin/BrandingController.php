@@ -40,6 +40,15 @@ class BrandingController extends Controller
                 'favicon' => $branding['favicon'] ? asset($branding['favicon']) : null,
             ],
             'fontOptions' => ShopFonts::options(),
+            'typography' => [
+                'weights' => ShopFonts::WEIGHTS,
+                'bodyWeights' => ShopFonts::BODY_WEIGHTS,
+                'headingWeights' => ShopFonts::HEADING_WEIGHTS,
+                'defaultBodyWeight' => ShopFonts::DEFAULT_BODY_WEIGHT,
+                'defaultHeadingWeight' => ShopFonts::DEFAULT_HEADING_WEIGHT,
+                'textSizes' => ShopFonts::TEXT_SIZES,
+                'defaultTextSize' => ShopFonts::DEFAULT_TEXT_SIZE,
+            ],
         ]);
     }
 
@@ -62,6 +71,9 @@ class BrandingController extends Controller
             'primary_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'font_body' => ['nullable', 'string', Rule::in(ShopFonts::bodyKeys())],
             'font_heading' => ['nullable', 'string', Rule::in(array_keys(ShopFonts::FONTS))],
+            'font_body_weight' => ['nullable', 'integer', Rule::in(ShopFonts::BODY_WEIGHTS)],
+            'font_heading_weight' => ['nullable', 'integer', Rule::in(ShopFonts::HEADING_WEIGHTS)],
+            'text_size' => ['nullable', 'string', Rule::in(array_keys(ShopFonts::TEXT_SIZES))],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'contact_phone' => $text(50),
             'contact_address' => $text(255),
@@ -75,6 +87,9 @@ class BrandingController extends Controller
             'primary_color.regex' => 'Use a colour like #1a2b3c.',
             'font_body.in' => 'Choose a body font from the list.',
             'font_heading.in' => 'Choose a heading font from the list.',
+            'font_body_weight.in' => 'Choose Light, Regular or Medium.',
+            'font_heading_weight.in' => 'Choose a weight from Light to Bold.',
+            'text_size.in' => 'Choose Standard or Larger.',
         ]);
 
         $current = $this->branding->raw();
@@ -88,6 +103,10 @@ class BrandingController extends Controller
             'primary_color' => isset($validated['primary_color']) ? strtolower($validated['primary_color']) : null,
             'font_body' => $validated['font_body'] ?? null,
             'font_heading' => $validated['font_heading'] ?? null,
+            // Stored as asked; ShopBranding shows the nearest weight the chosen font has.
+            'font_body_weight' => isset($validated['font_body_weight']) ? (int) $validated['font_body_weight'] : null,
+            'font_heading_weight' => isset($validated['font_heading_weight']) ? (int) $validated['font_heading_weight'] : null,
+            'text_size' => $validated['text_size'] ?? null,
             'social' => collect(ShopBranding::SOCIAL_NETWORKS)
                 ->mapWithKeys(fn ($network) => [$network => $validated['social'][$network] ?? null])
                 ->all(),

@@ -70,6 +70,9 @@ class ShopBranding
             'primary_color' => null,
             'font_body' => null, // ShopFonts key; null: Inter
             'font_heading' => null, // ShopFonts key; null: the body font
+            'font_body_weight' => null, // ShopFonts::BODY_WEIGHTS; null: DEFAULT_BODY_WEIGHT
+            'font_heading_weight' => null, // ShopFonts::HEADING_WEIGHTS; null: DEFAULT_HEADING_WEIGHT
+            'text_size' => null, // ShopFonts::TEXT_SIZES key; null: standard
             'contact_email' => null,
             'contact_phone' => null,
             'contact_address' => null,
@@ -130,19 +133,28 @@ class ShopBranding
     }
 
     /**
-     * The fonts to load and use: CSS stacks (built from ShopFonts only, so safe to print in CSS)
-     * and one stylesheet URL. A key no longer in the list falls back to the default.
+     * The fonts to load and use: CSS stacks (built from ShopFonts only, so safe to print in CSS),
+     * one stylesheet URL, the weights the chosen fonts can show and the root font size.
+     * A value no longer offered falls back to the default.
      */
     private function fonts(array $branding): array
     {
         $body = ShopFonts::known($branding['font_body']) ?? ShopFonts::DEFAULT;
         $heading = ShopFonts::known($branding['font_heading']) ?? $body;
 
+        $bodyWeight = in_array($branding['font_body_weight'], ShopFonts::BODY_WEIGHTS, true)
+            ? $branding['font_body_weight'] : ShopFonts::DEFAULT_BODY_WEIGHT;
+        $headingWeight = in_array($branding['font_heading_weight'], ShopFonts::HEADING_WEIGHTS, true)
+            ? $branding['font_heading_weight'] : ShopFonts::DEFAULT_HEADING_WEIGHT;
+
         return [
             'body' => ShopFonts::stack($body),
             'heading' => ShopFonts::stack($heading),
             'stylesheet' => ShopFonts::stylesheetUrl([$body, $heading]),
             'custom' => $body !== ShopFonts::DEFAULT || $heading !== ShopFonts::DEFAULT,
+            'body_weight' => ShopFonts::effectiveWeight($body, $bodyWeight),
+            'heading_weight' => ShopFonts::effectiveWeight($heading, $headingWeight),
+            'root_size' => ShopFonts::rootSize($branding['text_size']),
         ];
     }
 
